@@ -546,9 +546,10 @@ async function loadAll() {
   }
 
   const gid = S.session?.group_id || S.groupId;
+  const allGids = (S.groups || []).map(g => g.id);
   if (gid) {
     const { data: ses } = await sb.from('eng_sessions')
-      .select('id,group_id,started_at,ended_at').eq('group_id', gid).order('started_at', { ascending: false }).limit(400);
+      .select('id,group_id,started_at,ended_at').in('group_id', allGids.length ? allGids : [gid]).order('started_at', { ascending: false }).limit(600);
     S.sessions = ses || [];
   } else {
     S.sessions = [];
@@ -569,7 +570,7 @@ async function loadAll() {
   } else {
     S.allSchedule = [];
   }
-  const attIds = (S.sessions || []).slice(0, 40).map(x => x.id);
+  const attIds = (S.groups || []).flatMap(g => (S.sessions || []).filter(x => x.group_id === g.id).slice(0, 24)).map(x => x.id);
   if (attIds.length) {
     const [{ data: att }, { data: rt }, { data: tp }] = await Promise.all([
       sb.from('eng_attendance').select('*').in('session_id', attIds),
