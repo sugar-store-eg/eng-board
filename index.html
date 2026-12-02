@@ -428,6 +428,13 @@ function nextSlot(groupId = S.groupId) {
   const now = Date.now();
   return list.find(x => new Date(x.scheduled_at).getTime() >= now) || list[0] || null;
 }
+async function refreshSchedule() {
+  const gids = (S.groups || []).map(g => g.id);
+  if (!gids.length) { S.allSchedule = []; return; }
+  const { data } = await sb.from('eng_schedule').select('*').in('group_id', gids)
+    .gte('scheduled_at', new Date(Date.now() - 36 * 3600e3).toISOString()).order('scheduled_at').limit(200);
+  S.allSchedule = data || [];
+}
 async function ensureRound(groupId, round) {
   const g = S.groups.find(x => x.id === groupId);
   if (!g) return;
@@ -606,6 +613,7 @@ async function startSession(groupId) {
   if (slot) {
     const { data: up } = await sb.from('eng_schedule').update({ status: 'done', session_id: data.id }).eq('id', slot.id).select();
     if (up && up[0]) S.schedule = (S.schedule || []).map(x => x.id === slot.id ? up[0] : x);
+    try { await refreshSchedule(); } catch (e) {}
   }
   render();
 }
@@ -1254,6 +1262,7 @@ function bind() {
     const { data, error } = await sb.from('eng_schedule').update({ status: 'canceled' }).eq('id', b.dataset.cancel).select();
     if (error) return toast('مش عارف ألغي: ' + error.message);
     if (data && data[0]) S.schedule = S.schedule.map(y => y.id === data[0].id ? data[0] : y);
+    try { await refreshSchedule(); } catch (e) {}
     render(); toast('اتلغت — لسه في الجدول');
   });
   const firstInp = root.querySelector('#g-first');
@@ -1364,6 +1373,7 @@ function bind() {
       .insert({ group_id: gid, round: rn, pos, scheduled_at: at.toISOString(), status: 'planned', kind: 'extra', replaces: repl }).select();
     if (error) return toast('مش عارف أضيف: ' + error.message);
     S.schedule = [...S.schedule, ...(data || [])];
+    try { await refreshSchedule(); } catch (e) {}
     S.extra = null; render(); toast('اتضاف سيشن استثنائي');
   });
   act('cancel-slot', () => { S.slotEdit = null; render(); });
@@ -1376,6 +1386,7 @@ function bind() {
     const { data, error } = await sb.from('eng_schedule').update({ scheduled_at: newAt, postponed: true }).eq('id', ed.id).select();
     if (error) return toast('مش عارف أحفظ: ' + error.message);
     if (data && data[0]) S.schedule = S.schedule.map(y => y.id === ed.id ? data[0] : y);
+    try { await refreshSchedule(); } catch (e) {}
     S.slotEdit = null; render(); toast('اتأجلت — الباقي زي ما هو');
   });
   act('add-skill', async () => {
@@ -1429,7 +1440,7 @@ async function saveGroup() {
   }).select().single();
   if (error) return toast('مش عارف أحفظ: ' + error.message);
   S.groups.push(data); S.groupId = data.id; S.groupForm = null;
-  try { await ensureRound(data.id, 1); } catch (e) {}
+  try { await ensureRound(data.id, 1); await refreshSchedule(); } catch (e) {}
   render();
 }
 
@@ -1446,7 +1457,7 @@ async function saveGroupSettings() {
   if (error) return toast('مش عارف أحفظ: ' + error.message);
   S.groups = S.groups.map(x => x.id === g.id ? data : x);
   S.groupForm = null;
-  try { await regenerateRound(g.id); } catch (e) { toast('الجدول مش اتجدد: ' + e.message); }
+  try { await regenerateRound(g.id); await refreshSchedule(); } catch (e) { toast('الجدول مش اتجدد: ' + e.message); }
   render(); toast('اتحفظ والجدول اتجدد');
 }
 
