@@ -189,6 +189,10 @@
   .att-line{font-size:11.5px;color:var(--ink2);font-weight:500;margin-top:2px}
   .att-line b{color:var(--teal);font-weight:700}
   .att-line b.z{color:var(--red)}
+  .rate-row{display:flex;gap:6px;margin-top:9px}
+  .rate{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;
+    font-weight:700;font-size:14px;color:var(--ink2)}
+  .rate.on{background:var(--teal);border-color:var(--teal);color:#fff;box-shadow:0 6px 14px rgba(15,92,78,.18)}
   .grow{display:flex;align-items:center;gap:10px;width:100%;text-align:right;padding:11px 13px;border:1px solid var(--line);
     border-radius:13px;margin:7px 0;background:var(--card);box-shadow:var(--sh-sm)}
   .grow[aria-current="true"]{border-color:var(--teal);background:var(--teal-50);box-shadow:0 0 0 1px var(--teal) inset}
@@ -240,6 +244,9 @@ const S = {
   students: [],
   sessions: [],
   attRows: [],
+  ratingRows: [],
+  rateSkill: 'speaking',
+  rateSession: null,
   groupId: null,
   session: null,
   taps: {},
@@ -342,10 +349,15 @@ async function loadAll() {
   }
   const attIds = (S.sessions || []).slice(0, 40).map(x => x.id);
   if (attIds.length) {
-    const { data: att } = await sb.from('eng_attendance').select('*').in('session_id', attIds);
+    const [{ data: att }, { data: rt }] = await Promise.all([
+      sb.from('eng_attendance').select('*').in('session_id', attIds),
+      sb.from('eng_ratings').select('*').in('session_id', attIds),
+    ]);
     S.attRows = att || [];
+    S.ratingRows = rt || [];
   } else {
     S.attRows = [];
+    S.ratingRows = [];
   }
 }
 
@@ -383,6 +395,45 @@ async function setAtt(studentId, status) {
   const { error } = await sb.from('eng_attendance')
     .upsert({ session_id: S.session.id, student_id: studentId, status, marked_at: new Date().toISOString() }, { onConflict: 'session_id,student_id' });
   if (error) toast('مش عارف أحفظ الحضور: ' + error.message);
+}
+
+/* ---------- quick ratings (4 skills, 1-5) ---------- */
+function ratingOf(sessionId, studentId) {
+  return (S.ratingRows || []).find(r => r.session_id === sessionId && r.student_id === studentId) || null;
+}
+function studentLevel(studentId) {
+  const rows = (S.ratingRows || []).filter(r => r.student_id === studentId);
+  const skills = {}, filled = {};
+  SKILLS.forEach(k => { skills[k.id] = []; });
+  rows.forEach(r => SKILLS.forEach(k => { if (r[k.id]) skills[k.id].push(r[k.id]); }));
+  const avgOf = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+  SKILLS.forEach(k => { filled[k.id] = avgOf(skills[k.id]); });
+  const vals = SKILLS.map(k => filled[k.id]).filter(v => v > 0);
+  const avg = vals.length ? vals.reduce((x, y) => x + y, 0) / vals.length : 0;
+  const weakest = vals.length ? SKILLS.map(k => ({ ...k, v: filled[k.id] })).filter(x => x.v > 0).sort((a, b) => a.v - b.v)[0] : null;
+  return { avg: Math.round(avg * 10) / 10, skills: filled, weakest, count: rows.filter(r => SKILLS.some(k => r[k.id])).length };
+}
+function levelLabel(avg) {
+  if (!avg) return 'لسه من غير تقييم';
+  if (avg < 2) return 'مبتدئ';
+  if (avg < 3) return 'تحت المتوسط';
+  if (avg < 4) return 'متوسط';
+  if (avg < 4.5) return 'كويس';
+  return 'متقدم';
+}
+async function setRating(studentId, skill, value) {
+  const sid = S.rateSession?.id || S.session?.id;
+  if (!sid) return;
+  const cur = ratingOf(sid, studentId) || { session_id: sid, student_id: studentId };
+  const next = { ...cur, [skill]: value };
+  S.ratingRows = (S.ratingRows || []).filter(r => !(r.session_id === sid && r.student_id === studentId));
+  S.ratingRows.push(next);
+  render();
+  const { error } = await sb.from('eng_ratings')
+    .upsert({ session_id: sid, student_id: studentId, speaking: next.speaking || null, listening: next.listening || null,
+      grammar: next.grammar || null, words: next.words || null, updated_at: new Date().toISOString() },
+      { onConflict: 'session_id,student_id' });
+  if (error) toast('مش عارف أحفظ التقييم: ' + error.message);
 }
 
 function groupStudents(groupId = S.groupId) {
@@ -440,9 +491,14 @@ async function endSession() {
   S.busy = false;
   if (error) { toast('مش عارف أقفل الحصة: ' + error.message); render(); return; }
   const { data: taps } = await sb.from('eng_taps').select('*').eq('session_id', S.session.id);
-  S.report = buildReport({ ...S.session, ended_at: endedAt }, taps || []);
-  S.session = null; S.view = 'report';
-  try { await loadAll(); } catch (e) {}
+  const ended = { ...S.session, ended_at: endedAt };
+  S.report = buildReport(ended, taps || []);
+  S.rateSession = ended;
+  S.session = null; S.rateSkill = 'speaking'; S.view = 'rate';
+  try {
+    const { data: rt } = await sb.from('eng_ratings').select('*').eq('session_id', ended.id);
+    S.ratingRows = [...(S.ratingRows || []).filter(r => r.session_id !== ended.id), ...(rt || [])];
+  } catch (e) {}
   render();
 }
 
@@ -502,6 +558,7 @@ function nav() {
 }
 
 function body() {
+  if (S.view === 'rate') return viewRate();
   if (S.view === 'groups') return viewGroups();
   if (S.view === 'history') return viewHistory();
   if (S.view === 'report') return viewReport();
@@ -627,6 +684,33 @@ function groupPicker() {
     `<button class="skill" data-group="${g.id}" aria-pressed="${S.groupId === g.id}">${esc(g.name)}</button>`).join('')}</div>`;
 }
 
+function viewRate() {
+  const ses = S.rateSession;
+  if (!ses) return `<div class="card"><h2>تقييم سريع</h2><p class="sub">الحصة خلصت. افتح التقارير تشوفها.</p>
+    <button class="btn primary block" data-nav="history">التقارير</button></div>`;
+  const students = groupStudents(ses?.group_id || S.groupId);
+  const sk = SKILLS.find(k => k.id === S.rateSkill) || SKILLS[0];
+  const doneCount = students.filter(st => { const r = ratingOf(ses.id, st.id); return r && r[sk.id]; }).length;
+  return `<div class="card">
+    <h2>تقييم سريع</h2>
+    <p class="sub">درجة من 1 لـ 5 لكل طالب. ${doneCount} من ${students.length} اتقيّموا في ${sk.label}.</p>
+    <div class="skills">${SKILLS.map(k => `<button class="skill" data-rskill="${k.id}" aria-pressed="${S.rateSkill === k.id}">${k.label}</button>`).join('')}</div>
+  </div>
+  ${students.map(st => {
+    const r = ratingOf(ses.id, st.id);
+    const v = r ? (r[sk.id] || 0) : 0;
+    const lvl = studentLevel(st.id);
+    return `<div class="card" style="padding:12px 13px">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div style="font-weight:700;font-size:15px">${esc(st.name)}</div>
+        <div class="muted">${lvl.avg ? 'مستواه ' + lvl.avg + '/5' : 'لسه من غير تقييم'}</div>
+      </div>
+      <div class="rate-row">${[1, 2, 3, 4, 5].map(n => `<button class="rate ${v === n ? 'on' : ''}" data-rate="${st.id}" data-n="${n}">${n}</button>`).join('')}</div>
+    </div>`;
+  }).join('') || `<div class="card"><p class="sub">مفيش طلاب في الجروب ده.</p></div>`}
+  <button class="btn primary block" data-act="finish-rate">خلص — شوف تقرير الحصة</button>`;
+}
+
 function viewGroups() {
   const f = S.groupForm;
   const g = S.groups.find(x => x.id === S.groupId);
@@ -736,6 +820,8 @@ function bind() {
   root.querySelectorAll('[data-att]').forEach(b => b.onclick = () => {
     setAtt(b.dataset.att, attStatus(S.session.id, b.dataset.att) === 'absent' ? 'present' : 'absent');
   });
+  root.querySelectorAll('[data-rskill]').forEach(b => b.onclick = () => { S.rateSkill = b.dataset.rskill; render(); });
+  root.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => setRating(b.dataset.rate, S.rateSkill, Number(b.dataset.n)));
   root.querySelectorAll('[data-tap]').forEach(b => b.onclick = () => tap(b.dataset.tap, Number(b.dataset.d)));
   root.querySelectorAll('[data-group]').forEach(b => b.onclick = async () => {
     if (S.session) return toast('فيه حصة شغالة — أنهيها الأول');
@@ -753,6 +839,11 @@ function bind() {
   });
   const act = (name, fn) => { const el = root.querySelector(`[data-act="${name}"]`); if (el) el.onclick = fn; };
   act('start', startSession);
+  act('finish-rate', async () => {
+    S.rateSession = null; S.view = 'report'; render();
+    try { await loadAll(); } catch (e) {}
+    render();
+  });
   act('end', endSession);
   act('toggle-lb', () => { S.leaderboard = !S.leaderboard; render(); });
   act('login', doLogin);
@@ -844,6 +935,7 @@ sb.auth.onAuthStateChange((evt) => { if (evt === 'SIGNED_OUT') { S.view = 'login
   S.session={id:'s1',group_id:gid,started_at:new Date(now-27*60e3).toISOString(),ended_at:null};
   S.taps={st0:{speaking:4,listening:2,grammar:1,words:3},st1:{speaking:2,listening:3,grammar:2,words:1},st2:{speaking:1,listening:1,grammar:3,words:2},st3:{speaking:3,listening:0,grammar:0,words:1},st4:{speaking:0,listening:2,grammar:1,words:0}};
   S.attRows=[{session_id:'s1',student_id:'st3',status:'absent'},{session_id:'s0',student_id:'st4',status:'absent'}];
+  S.ratingRows=[{session_id:'s0',student_id:'st0',speaking:4,listening:3,grammar:3,words:4},{session_id:'s0',student_id:'st1',speaking:2,listening:3,grammar:2,words:2},{session_id:'s1',student_id:'st0',speaking:4,listening:3,grammar:4,words:4},{session_id:'s1',student_id:'st1',speaking:3,listening:3,grammar:2,words:2}];
   S.groupId=gid; S.view='session'; render();
 })();
 </script>
