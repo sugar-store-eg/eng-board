@@ -936,7 +936,11 @@ sb.auth.onAuthStateChange((evt) => { if (evt === 'SIGNED_OUT') { S.view = 'login
   S.taps={st0:{speaking:4,listening:2,grammar:1,words:3},st1:{speaking:2,listening:3,grammar:2,words:1},st2:{speaking:1,listening:1,grammar:3,words:2},st3:{speaking:3,listening:0,grammar:0,words:1},st4:{speaking:0,listening:2,grammar:1,words:0}};
   S.attRows=[{session_id:'s1',student_id:'st3',status:'absent'},{session_id:'s0',student_id:'st4',status:'absent'}];
   S.ratingRows=[{session_id:'s0',student_id:'st0',speaking:4,listening:3,grammar:3,words:4},{session_id:'s0',student_id:'st1',speaking:2,listening:3,grammar:2,words:2},{session_id:'s1',student_id:'st0',speaking:4,listening:3,grammar:4,words:4},{session_id:'s1',student_id:'st1',speaking:3,listening:3,grammar:2,words:2}];
-  S.groupId=gid; S.view='session'; render();
+  const v=new URLSearchParams(location.search).get('v');
+  S.groupId=gid;
+  if(v==='rate'){ S.rateSession={id:'s1',group_id:gid,started_at:new Date(now-45*60e3).toISOString(),ended_at:new Date(now-2*60e3).toISOString()}; S.session=null; S.view='rate'; }
+  else { S.view='session'; }
+  render();
 })();
 </script>
 
