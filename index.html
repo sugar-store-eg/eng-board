@@ -356,7 +356,7 @@ function roundStartDates(g, count) {
 }
 function roundSlots(groupId = S.groupId, round = null) {
   const rn = round || roundInfo(groupId).roundNo;
-  return (S.schedule || []).filter(x => x.group_id === groupId && x.round === rn).sort((a, b) => a.pos - b.pos);
+  return (S.schedule || []).filter(x => x.group_id === groupId && x.round === rn).sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
 }
 function nextSlot(groupId = S.groupId) {
   const list = roundSlots(groupId).filter(x => x.status === 'planned');
