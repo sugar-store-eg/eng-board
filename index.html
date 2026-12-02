@@ -454,8 +454,25 @@ function daysLabel(g) {
   return d.map(n => AR_DAYS[n]).join(' و ');
 }
 
+const SLOT_GRACE = 3 * 3600e3;
+function slotPassed(x) {
+  return x.status === 'planned' && !x.session_id && new Date(x.scheduled_at).getTime() < Date.now() - SLOT_GRACE;
+}
+function priorOf(groupId) { return Math.max(0, Math.min(7, Number((S.groups || []).find(g => g.id === groupId)?.prior_sessions) || 0)); }
+function countPast(firstStr, days) {
+  const [y, m, d] = String(firstStr || '').split('-').map(Number);
+  if (!y) return 0;
+  let n = 0;
+  for (let i = 0; i < 400; i++) {
+    const x = new Date(y, m - 1, d + i, 19, 0, 0);
+    if (x.getTime() >= Date.now() - SLOT_GRACE) break;
+    if ((days || []).includes(x.getDay())) n++;
+  }
+  return Math.min(7, n);
+}
+function passedCount(groupId) { return (S.schedule || []).filter(x => x.group_id === groupId && slotPassed(x)).length; }
 function roundInfo(groupId) {
-  const done = (S.sessions || []).filter(s => s.group_id === groupId && s.ended_at).length;
+  const done = (S.sessions || []).filter(s => s.group_id === groupId && s.ended_at).length + passedCount(groupId) + priorOf(groupId);
   const pos = (done % ROUND_SESSIONS) + 1;           // السيشن الحالية/الجاية
   const roundNo = Math.floor(done / ROUND_SESSIONS) + 1;
   const week = Math.min(ROUND_WEEKS, Math.ceil(pos / PER_WEEK));
@@ -482,7 +499,7 @@ function roundStartDates(g, count, afterDate) {
   for (let i = 0; out.length < count && i < 120; i++) {
     const x = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i, hh || 19, mm || 0, 0, 0);
     if (!days.includes(x.getDay())) continue;
-    if (!fromFirst && x.getTime() <= Date.now()) continue;
+    if (x.getTime() < Date.now() - SLOT_GRACE) continue;
     out.push(x);
   }
   return out;
@@ -498,9 +515,7 @@ function roundSlots(groupId = S.groupId, round = null) {
   return (S.schedule || []).filter(x => x.group_id === groupId && x.round === rn).sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
 }
 function nextSlot(groupId = S.groupId) {
-  const list = roundSlots(groupId).filter(x => x.status === 'planned');
-  const now = Date.now();
-  return list.find(x => new Date(x.scheduled_at).getTime() >= now) || list[0] || null;
+  return roundSlots(groupId).filter(x => x.status === 'planned' && !slotPassed(x))[0] || null;
 }
 async function refreshSchedule() {
   const gids = (S.groups || []).map(g => g.id);
@@ -514,14 +529,15 @@ async function ensureRound(groupId, round) {
   if (!g) return;
   const mine = (S.schedule || []).filter(r => r.group_id === groupId && r.round === round);
   const regular = mine.filter(r => r.kind !== 'extra' && !r.replaces);
-  const need = ROUND_SESSIONS - regular.length;
+  const target = round === 1 ? ROUND_SESSIONS - priorOf(groupId) : ROUND_SESSIONS;
+  const need = target - regular.length;
   if (need <= 0) return;
   let after = null;
   const pool = mine.length ? mine : (S.schedule || []).filter(r => r.group_id === groupId && r.round < round);
   pool.forEach(r => { const d = new Date(r.scheduled_at); if (!after || d > after) after = d; });
   const dates = roundStartDates(g, need, after);
   if (!dates.length) return;
-  const startPos = mine.reduce((m, r) => Math.max(m, r.pos || 0), 0);
+  const startPos = mine.length ? mine.reduce((m, r) => Math.max(m, r.pos || 0), 0) : (round === 1 ? priorOf(groupId) : 0);
   const rows = dates.map((d, i) => ({ group_id: groupId, round, pos: startPos + i + 1, scheduled_at: d.toISOString(), status: 'planned' }));
   const { data, error } = await sb.from('eng_schedule').insert(rows).select();
   if (error) { toast('مش عارف أعمل الجدول: ' + error.message); return; }
@@ -1060,7 +1076,7 @@ function scheduleCard(g) {
   return `<div class="card">
     <div class="row" style="justify-content:space-between;align-items:center">
       <h2>جدول الراوند</h2>
-      <span class="muted">${slots.filter(x => x.status === 'done').length} من ${Math.max(ROUND_SESSIONS, slots.filter(x => !x.replaces && x.kind !== 'extra').length + slots.filter(x => x.kind === 'extra' && !x.replaces).length)} خلصوا</span>
+      <span class="muted">${roundInfo(g.id).doneInRound} من ${Math.max(ROUND_SESSIONS, slots.filter(x => !x.replaces && x.kind !== 'extra').length + slots.filter(x => x.kind === 'extra' && !x.replaces).length)} خلصوا</span>
     </div>
     <p class="sub">${esc(daysLabel(g))} · ${esc(fmtClock(groupTime(g)))}</p>
     ${slots.map(x => {
@@ -1073,8 +1089,8 @@ function scheduleCard(g) {
       const tag = done ? 'خلص'
         : (x.status === 'canceled' ? 'ملغية'
         : (x.kind === 'extra' ? (rep ? 'بديل سيشن ' + rep.pos : 'استثنائي')
-        : (x.postponed ? 'مؤجل' : (isNext ? 'الجاي' : (x.status === 'planned' && d.getTime() < Date.now() - 3 * 3600e3 ? 'فاتت' : 'جاي')))));
-      const tagCls = done ? 'ok' : (x.status === 'canceled' ? 'off' : (isNext && x.status !== 'canceled' ? 'nx' : (x.kind === 'extra' || x.postponed || tag === 'فاتت' ? 'ex' : '')));
+        : (x.postponed ? 'مؤجل' : (isNext ? 'الجاي' : (slotPassed(x) ? 'عدّت' : 'جاي')))));
+      const tagCls = done ? 'ok' : (x.status === 'canceled' ? 'off' : (isNext && x.status !== 'canceled' ? 'nx' : (x.kind === 'extra' || x.postponed || tag === 'عدّت' ? 'ok' : '')));
       return `<div class="slot ${done ? 'done' : ''} ${x.status === 'canceled' ? 'canceled' : ''} ${isNext && x.status !== 'canceled' ? 'next' : ''}">
         <div class="pos">${x.pos}</div>
         <div style="flex:1 1 130px;min-width:0">
@@ -1218,7 +1234,7 @@ function roundStats(groupId) {
     const lvl = studentLevel(st.id);
     const rd = studentRound(st.id, groupId);
     const rate = a.total ? a.present / a.total : 0;
-    const ready = a.total >= 4 && rate >= 0.75 && (lvl.avg === 0 || lvl.avg >= 3);
+    const ready = (a.total === 0 || rate >= 0.75) && (lvl.avg === 0 || lvl.avg >= 3);
     return { st, a, lvl, rd, rate, ready };
   });
 }
@@ -1229,7 +1245,7 @@ function absenceAlerts(groupId = S.groupId) {
 function viewHome() {
   const gs = S.groups || [];
   const weekAgo = Date.now() - 7 * 864e5;
-  const doneWeek = (S.sessions || []).filter(x => x.ended_at && new Date(x.started_at).getTime() >= weekAgo).length;
+  const doneWeek = (S.sessions || []).filter(x => x.ended_at && new Date(x.started_at).getTime() >= weekAgo).length + (S.schedule || []).filter(x => slotPassed(x) && new Date(x.scheduled_at).getTime() >= weekAgo).length;
   const list = upcomingList(4);
   const nearest = list[0];
   const nearestGroup = nearest ? gs.find(g => g.id === nearest.group_id) : null;
@@ -1305,6 +1321,8 @@ function viewGroups() {
     </div>
     <label class="field"><span>ميعاد الحصة</span><input class="input" id="g-time" type="time" value="${esc(f.time || '19:00')}"></label>
     <label class="field"><span>تاريخ أول سيشن</span><input class="input" id="g-first" type="date" value="${esc(f.first || '')}"></label>
+    <label class="field"><span>كام حصة اتعملت قبل ما نبدأ نسجّل؟ (في الراوند الحالي)</span><input class="input" id="g-prior" type="number" inputmode="numeric" min="0" max="7" value="${f.prior ?? (f.first && f.first < isoLocal(new Date()) ? countPast(f.first, f.days) : 0)}"></label>
+    <p class="note" style="margin:-4px 0 10px">لو الجروب بدأ قبل كده اكتب عدد الحصص اللي خلصت فعلاً، والعداد يكمل منها. لو لسه هيبدأ سيبها 0.</p>
     <div class="row">
       <button class="btn primary" data-act="${f.edit ? 'save-group-settings' : 'save-group'}">احفظ</button>
       <button class="btn ghost" data-act="cancel-group">إلغاء</button>
@@ -1413,11 +1431,15 @@ function bind() {
     try { await refreshSchedule(); } catch (e) {}
     render(); toast('اتلغت — لسه في الجدول');
   });
+  const priorInp = root.querySelector('#g-prior');
+  if (priorInp) priorInp.oninput = () => { priorInp.dataset.touched = '1'; };
   const firstInp = root.querySelector('#g-first');
   if (firstInp) {
     firstInp.onchange = () => {
       const days = (S.groupForm?.days || []);
       const fixed = nearestAllowedDate(firstInp.value, days);
+      const pr = root.querySelector('#g-prior');
+      if (pr && fixed && !pr.dataset.touched) pr.value = fixed < isoLocal(new Date()) ? countPast(fixed, days) : 0;
       if (fixed && fixed !== firstInp.value) {
         firstInp.value = fixed;
         toast('التاريخ اتحرك لأقرب يوم من أيام الجروب');
@@ -1511,7 +1533,7 @@ function bind() {
     if (!g) return;
     const slots = roundSlots(g.id);
     const first = g.first_session || (slots[0] ? isoLocal(new Date(slots[0].scheduled_at)) : '');
-    S.groupForm = { edit: true, name: g.name, level: g.level || '', days: groupDays(g), time: groupTime(g), first };
+    S.groupForm = { edit: true, name: g.name, level: g.level || '', days: groupDays(g), time: groupTime(g), first, prior: priorOf(g.id) };
     render();
   });
   act('save-group-settings', saveGroupSettings);
@@ -1594,9 +1616,10 @@ async function saveGroup() {
   if (!days.length) return toast('اختار يوم واحد على الأقل');
   const time = $('#g-time').value || '19:00';
   const first = $('#g-first')?.value || null;
+  const prior = Math.max(0, Math.min(7, parseInt($('#g-prior')?.value, 10) || 0));
   const schedule = daysLabel({ days }) + ' الساعة ' + fmtClock(time);
   const { data, error } = await sb.from('eng_groups').insert({
-    name, level: $('#g-level').value.trim() || null, schedule, days, session_time: time, first_session: first,
+    name, level: $('#g-level').value.trim() || null, schedule, days, session_time: time, first_session: first, prior_sessions: prior,
   }).select().single();
   if (error) return toast('مش عارف أحفظ: ' + error.message);
   S.groups.push(data); S.groupId = data.id; S.groupForm = null;
@@ -1611,8 +1634,9 @@ async function saveGroupSettings() {
   if (!days.length) return toast('اختار يوم واحد على الأقل');
   const time = $('#g-time')?.value || groupTime(g);
   const first = $('#g-first')?.value || null;
+  const prior = Math.max(0, Math.min(7, parseInt($('#g-prior')?.value, 10) || 0));
   const { data, error } = await sb.from('eng_groups')
-    .update({ days, session_time: time, first_session: first, schedule: daysLabel({ days }) + ' الساعة ' + fmtClock(time) })
+    .update({ days, session_time: time, first_session: first, prior_sessions: prior, schedule: daysLabel({ days }) + ' الساعة ' + fmtClock(time) })
     .eq('id', g.id).select().single();
   if (error) return toast('مش عارف أحفظ: ' + error.message);
   S.groups = S.groups.map(x => x.id === g.id ? data : x);
@@ -1691,6 +1715,19 @@ async function boot() {
   try { await loadAll(); } catch (e) { toast('مشكلة في التحميل: ' + e.message); }
   S.view = 'home';
   render();
+  const sig = () => (S.groups || []).map(g => g.id + ':' + roundInfo(g.id).total + ':' + passedCount(g.id)).join('|');
+  let lastSig = sig();
+  const tick = async () => {
+    if (S.view === 'login' || S.view === 'loading') return;
+    const now = sig();
+    if (now === lastSig) return;
+    lastSig = now;
+    try { for (const g of (S.groups || [])) await ensureRound(g.id, roundInfo(g.id).roundNo); await refreshSchedule(); } catch (e) {}
+    const ae = document.activeElement;
+    if (!(ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) && !S.groupForm && !S.slotEdit && !S.extra) render();
+  };
+  setInterval(tick, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   setInterval(() => {
     const t = $('#timer');
     if (t && S.session) t.textContent = fmtTime(Math.floor((Date.now() - new Date(S.session.started_at)) / 1000));
