@@ -348,6 +348,19 @@ function nextSessionDate(g) {
   return null;
 }
 
+function nearestAllowedDate(dateStr, days) {
+  const list = (days && days.length) ? days : [6, 2];
+  const [y, m, d] = String(dateStr).split('-').map(Number);
+  if (!y) return null;
+  const base = new Date(y, m - 1, d);
+  if (list.includes(base.getDay())) return dateStr;
+  for (let i = 1; i <= 7; i++) {
+    const f = new Date(y, m - 1, d + i);
+    if (list.includes(f.getDay())) return f.toISOString().slice(0, 10);
+  }
+  return null;
+}
+
 function daysLabel(g) {
   const d = groupDays(g);
   return d.map(n => AR_DAYS[n]).join(' و ');
@@ -1089,6 +1102,20 @@ function bind() {
     if (data && data[0]) S.schedule = S.schedule.map(y => y.id === data[0].id ? data[0] : y);
     render(); toast('اتلغت — لسه في الجدول');
   });
+  const firstInp = root.querySelector('#g-first');
+  if (firstInp) {
+    firstInp.onchange = () => {
+      const days = (S.groupForm?.days || []);
+      const fixed = nearestAllowedDate(firstInp.value, days);
+      if (fixed && fixed !== firstInp.value) {
+        firstInp.value = fixed;
+        toast('التاريخ اتحرك لأقرب يوم من أيام الجروب');
+      } else if (!fixed) {
+        firstInp.value = '';
+        toast('اختار يوم من أيام الجروب الأول');
+      }
+    };
+  }
   const edD = root.querySelector('#ed-date'), edT = root.querySelector('#ed-time');
   if (edD && edT) {
     const upd = () => { const p = root.querySelector('#ed-preview'); if (p) p.textContent = fmtHuman(edD.value, edT.value); };
@@ -1119,6 +1146,14 @@ function bind() {
     render();
   });
   root.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {
+    const applyFix = () => {
+      const inp = root.querySelector('#g-first');
+      if (!inp || !inp.value) return;
+      const fixed = nearestAllowedDate(inp.value, (S.groupForm?.days || []));
+      if (fixed && fixed !== inp.value) { inp.value = fixed; toast('تاريخ أول سيشن اتحرك لأقرب يوم مختار'); }
+      else if (!fixed) { inp.value = ''; toast('اختار يوم من أيام الجروب'); }
+    };
+    setTimeout(applyFix, 0);
     if (!S.groupForm) return;
     const n = Number(b.dataset.day);
     const days = new Set(S.groupForm.days || []);
