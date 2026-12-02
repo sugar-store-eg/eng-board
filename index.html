@@ -193,6 +193,20 @@
   .rate{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;
     font-weight:700;font-size:14px;color:var(--ink2)}
   .rate.on{background:var(--teal);border-color:var(--teal);color:#fff;box-shadow:0 6px 14px rgba(15,92,78,.18)}
+  .slot{display:flex;align-items:center;gap:11px;padding:9px 11px;border:1px solid var(--line);
+    border-radius:12px;margin:7px 0;background:#fff}
+  .slot.done{background:#FAF9F6;border-color:#EFEDE7}
+  .slot.next{border-color:var(--teal);background:var(--teal-50);box-shadow:0 0 0 1px var(--teal) inset}
+  .slot .pos{width:26px;height:26px;border-radius:50%;background:var(--teal-100);color:var(--teal);
+    display:grid;place-items:center;font-size:12px;font-weight:800;flex:0 0 auto}
+  .slot.done .pos{background:#EFEDE7;color:var(--ink3)}
+  .slot .d{font-weight:600;font-size:13.5px}
+  .slot .t{font-size:11.5px;color:var(--ink2);font-weight:500}
+  .slot .tag{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:#F2F1EC;color:var(--ink3)}
+  .slot .tag.ok{background:var(--green-soft);color:var(--green)}
+  .slot .tag.nx{background:var(--teal);color:#fff}
+  .slot .tag.ex{background:var(--gold-soft);color:#8A6520}
+  .edit{background:var(--teal-50);border:1px solid #DDEBE6;border-radius:12px;padding:11px;margin:6px 0 10px}
   .sk-row{display:flex;align-items:center;gap:10px;margin:9px 0;font-size:13px;font-weight:600;color:var(--ink2)}
   .sk-row span{width:52px}
   .sk-row b{width:26px;text-align:left;font-size:12.5px;color:var(--teal)}
@@ -254,6 +268,9 @@ const S = {
   attRows: [],
   ratingRows: [],
   tapRows: [],
+  schedule: [],
+  slotEdit: null,
+  extra: null,
   studentId: null,
   rateSkill: 'speaking',
   rateSession: null,
@@ -325,6 +342,39 @@ function roundInfo(groupId) {
   return { doneInRound: done % ROUND_SESSIONS, pos, roundNo, week, total: done };
 }
 
+/* ---------------- schedule (DB rows) ---------------- */
+function roundStartDates(g, count) {
+  const days = groupDays(g);
+  const [hh, mm] = groupTime(g).split(':').map(Number);
+  const out = [];
+  for (let i = 0; out.length < count && i < 90; i++) {
+    const d = new Date();
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i, hh || 19, mm || 0, 0, 0);
+    if (days.includes(x.getDay()) && x.getTime() > Date.now()) out.push(x);
+  }
+  return out;
+}
+function roundSlots(groupId = S.groupId, round = null) {
+  const rn = round || roundInfo(groupId).roundNo;
+  return (S.schedule || []).filter(x => x.group_id === groupId && x.round === rn).sort((a, b) => a.pos - b.pos);
+}
+function nextSlot(groupId = S.groupId) {
+  const list = roundSlots(groupId).filter(x => x.status === 'planned');
+  const now = Date.now();
+  return list.find(x => new Date(x.scheduled_at).getTime() >= now) || list[0] || null;
+}
+async function ensureRound(groupId, round) {
+  const g = S.groups.find(x => x.id === groupId);
+  if (!g) return;
+  if ((S.schedule || []).some(r => r.group_id === groupId && r.round === round)) return;
+  const dates = roundStartDates(g, ROUND_SESSIONS);
+  if (!dates.length) return;
+  const rows = dates.map((d, i) => ({ group_id: groupId, round, pos: i + 1, scheduled_at: d.toISOString(), status: 'planned' }));
+  const { data, error } = await sb.from('eng_schedule').insert(rows).select();
+  if (error) { toast('مش عارف أعمل الجدول: ' + error.message); return; }
+  S.schedule = [...(S.schedule || []), ...(data || [])];
+}
+
 /* ---------------- data ---------------- */
 async function loadSkills() {
   const { data } = await sb.from('eng_skills').select('*').eq('active', true).order('sort').order('created_at');
@@ -366,6 +416,14 @@ async function loadAll() {
     S.sessions = ses || [];
   } else {
     S.sessions = [];
+  }
+  const schGid = S.session?.group_id || S.groupId;
+  if (schGid) {
+    const { data: sch } = await sb.from('eng_schedule').select('*').eq('group_id', schGid).order('scheduled_at');
+    S.schedule = sch || [];
+    try { await ensureRound(schGid, roundInfo(schGid).roundNo); } catch (e) {}
+  } else {
+    S.schedule = [];
   }
   const attIds = (S.sessions || []).slice(0, 40).map(x => x.id);
   if (attIds.length) {
@@ -470,6 +528,11 @@ async function startSession() {
   S.busy = false;
   if (error) { toast('مش عارف أبدأ الحصة: ' + error.message); render(); return; }
   S.session = data; S.taps = {}; S.view = 'session'; S.leaderboard = false;
+  const slot = nextSlot(S.groupId);
+  if (slot) {
+    const { data: up } = await sb.from('eng_schedule').update({ status: 'done', session_id: data.id }).eq('id', slot.id).select();
+    if (up && up[0]) S.schedule = (S.schedule || []).map(x => x.id === slot.id ? up[0] : x);
+  }
   render();
 }
 
@@ -605,10 +668,11 @@ function viewLogin() {
 function roundCard(g) {
   if (!g) return '';
   const ri = roundInfo(g.id);
-  const nx = nextSessionDate(g);
+  const slot = nextSlot(g.id);
+  const nx = slot ? new Date(slot.scheduled_at) : nextSessionDate(g);
   const nextDay = nx ? AR_DAYS[nx.getDay()] : '—';
   const nextDate = nx ? nx.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', numberingSystem: 'latn' }) : '';
-  const nextTime = nx ? fmtClock(groupTime(g)) : '';
+  const nextTime = nx ? fmtClock(String(nx.getHours()).padStart(2, '0') + ':' + String(nx.getMinutes()).padStart(2, '0')) : '';
   const isNow = !!S.session;
   const dots = Array.from({ length: ROUND_SESSIONS }, (_, i) => {
     const n = i + 1;
@@ -649,6 +713,7 @@ function viewSession() {
       <button class="btn primary block" data-act="start" ${S.busy ? 'disabled' : ''}>ابدأ الحصة</button>
     </div>
     ${groupPicker()}
+    ${scheduleCard(g)}
     <div class="card"><h2>الطلاب</h2>${students.length ? students.map(s => { const a = studentAtt(s.id); return `<div class="roster" data-stu="${s.id}" style="cursor:pointer"><div class="av">${esc((s.name||'؟').trim().charAt(0))}</div><div style="flex:1;min-width:0"><div class="nm">${esc(s.name)}</div>${a.total ? `<div class="att-line">حضور <b>${a.present}</b> · غياب <b class="${a.absent ? 'z' : ''}">${a.absent}</b></div>` : `<div class="att-line">لسه محصلش حصص في الراوند</div>`}</div></div>`; }).join('') : `<p class="sub">مفيش طلاب في الجروب ده.</p>`}</div>`;
   }
 
@@ -700,6 +765,54 @@ function viewSession() {
       <button class="tap two" data-tap="${s.id}" data-d="2">+2</button>
     </div>`).join('')}
   ${list.length ? '' : `<div class="card"><p class="sub">مفيش طلاب في الجروب ده.</p></div>`}`;
+}
+
+function scheduleCard(g) {
+  const slots = roundSlots(g.id);
+  if (!slots.length) return '';
+  const nx = nextSlot(g.id);
+  return `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2>جدول الراوند</h2>
+      <span class="muted">${slots.filter(x => x.status === 'done').length} من ${slots.length} خلصوا</span>
+    </div>
+    <p class="sub">${esc(daysLabel(g))} · ${esc(fmtClock(groupTime(g)))}</p>
+    ${slots.map(x => {
+      const d = new Date(x.scheduled_at);
+      const isNext = nx && nx.id === x.id;
+      const done = x.status === 'done';
+      const date = d.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', numberingSystem: 'latn' });
+      const ed = S.slotEdit && S.slotEdit.id === x.id;
+      const tag = done ? 'خلص' : (x.kind === 'extra' ? 'استثنائي' : (x.postponed ? 'مؤجل' : (isNext ? 'الجاي' : 'جاي')));
+      const tagCls = done ? 'ok' : (isNext ? 'nx' : (x.kind === 'extra' || x.postponed ? 'ex' : ''));
+      return `<div class="slot ${done ? 'done' : ''} ${isNext ? 'next' : ''}">
+        <div class="pos">${x.pos}</div>
+        <div style="flex:1;min-width:0">
+          <div class="d">${date}</div>
+          <div class="t">${fmtClock(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'))}</div>
+        </div>
+        <span class="tag ${tagCls}">${tag}</span>
+        ${done ? '' : `<button class="del-x" data-slot="${x.id}">تأجيل</button>`}
+      </div>
+      ${ed ? `<div class="edit">
+        <label class="field" style="margin:0"><span>تاريخ جديد</span><input class="input" type="date" id="ed-date" value="${esc(S.slotEdit.date)}"></label>
+        <label class="field" style="margin:0"><span>وقت جديد</span><input class="input" type="time" id="ed-time" value="${esc(S.slotEdit.time)}"></label>
+        <div class="row" style="margin-top:8px">
+          <button class="btn primary sm" data-act="save-slot">احفظ</button>
+          <button class="btn ghost sm" data-act="cancel-slot">إلغاء</button>
+        </div>
+      </div>` : ''}`;
+    }).join('')}
+    ${S.extra ? `<div class="edit">
+      <div style="font-weight:700;font-size:13.5px;margin-bottom:6px">سيشن استثنائي</div>
+      <label class="field" style="margin:0"><span>التاريخ</span><input class="input" type="date" id="ex-date" value="${esc(S.extra.date)}"></label>
+      <label class="field" style="margin:0"><span>الوقت</span><input class="input" type="time" id="ex-time" value="${esc(S.extra.time)}"></label>
+      <div class="row" style="margin-top:8px">
+        <button class="btn primary sm" data-act="save-extra">ضيف</button>
+        <button class="btn ghost sm" data-act="cancel-extra">إلغاء</button>
+      </div>
+    </div>` : `<button class="btn ghost block" data-act="new-extra" style="margin-top:10px">+ سيشن استثنائي</button>`}
+  </div>`;
 }
 
 function groupPicker() {
@@ -921,6 +1034,12 @@ function bind() {
     setAtt(b.dataset.att, attStatus(S.session.id, b.dataset.att) === 'absent' ? 'present' : 'absent');
   });
   root.querySelectorAll('[data-rskill]').forEach(b => b.onclick = () => { S.rateSkill = b.dataset.rskill; render(); });
+  root.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => {
+    const x = (S.schedule || []).find(y => y.id === b.dataset.slot); if (!x) return;
+    const d = new Date(x.scheduled_at);
+    S.slotEdit = { id: x.id, date: d.toISOString().slice(0, 10), time: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') };
+    render();
+  });
   root.querySelectorAll('[data-delskill]').forEach(b => b.onclick = async (e) => {
     e.stopPropagation();
     const { error } = await sb.from('eng_skills').update({ active: false }).eq('id', b.dataset.delskill);
@@ -962,6 +1081,42 @@ function bind() {
       try { await navigator.clipboard.writeText(r.text); toast('التقرير اتنسخ — ابعته للطالب'); }
       catch (e) { toast('مش عارف أبعته من المتصفح ده'); }
     }
+  });
+  act('new-extra', () => {
+    const t = new Date(); S.extra = { date: t.toISOString().slice(0, 10), time: groupTime(S.groups.find(g => g.id === S.groupId)) };
+    render();
+  });
+  act('cancel-extra', () => { S.extra = null; render(); });
+  act('save-extra', async () => {
+    const date = $('#ex-date')?.value, time = $('#ex-time')?.value;
+    if (!date || !time) return toast('اختار التاريخ والوقت');
+    const at = new Date(date + 'T' + time + ':00');
+    const gid = S.groupId, rn = roundInfo(gid).roundNo;
+    const slots = roundSlots(gid);
+    const pos = Math.max(0, ...slots.map(x => x.pos)) + 1;
+    const { data, error } = await sb.from('eng_schedule')
+      .insert({ group_id: gid, round: rn, pos, scheduled_at: at.toISOString(), status: 'planned', kind: 'extra' }).select();
+    if (error) return toast('مش عارف أضيف: ' + error.message);
+    S.schedule = [...S.schedule, ...(data || [])];
+    S.extra = null; render(); toast('اتضاف سيشن استثنائي');
+  });
+  act('cancel-slot', () => { S.slotEdit = null; render(); });
+  act('save-slot', async () => {
+    const ed = S.slotEdit; if (!ed) return;
+    const date = $('#ed-date')?.value, time = $('#ed-time')?.value;
+    if (!date || !time) return toast('اختار التاريخ والوقت');
+    const slot = (S.schedule || []).find(x => x.id === ed.id); if (!slot) return;
+    const oldAt = new Date(slot.scheduled_at).getTime();
+    const newAt = new Date(date + 'T' + time + ':00').getTime();
+    const delta = newAt - oldAt;
+    const later = roundSlots(S.groupId).filter(x => x.status === 'planned' && new Date(x.scheduled_at).getTime() >= oldAt);
+    for (const x of later) {
+      const at = new Date(new Date(x.scheduled_at).getTime() + delta).toISOString();
+      const patch = x.id === ed.id ? { scheduled_at: at, postponed: true } : { scheduled_at: at };
+      const { data } = await sb.from('eng_schedule').update(patch).eq('id', x.id).select();
+      if (data && data[0]) S.schedule = S.schedule.map(y => y.id === x.id ? data[0] : y);
+    }
+    S.slotEdit = null; render(); toast('اتأجل — والباقي اتحرك معاه');
   });
   act('add-skill', async () => {
     const name = ($('#sk-name')?.value || '').trim();
