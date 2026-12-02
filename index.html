@@ -348,12 +348,25 @@ function roundStartDates(g, count) {
   const days = groupDays(g);
   const [hh, mm] = groupTime(g).split(':').map(Number);
   const out = [];
-  for (let i = 0; out.length < count && i < 90; i++) {
-    const d = new Date();
-    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i, hh || 19, mm || 0, 0, 0);
-    if (days.includes(x.getDay()) && x.getTime() > Date.now()) out.push(x);
+  let base = new Date();
+  if (g?.first_session) {
+    const [y, mo, da] = String(g.first_session).slice(0, 10).split('-').map(Number);
+    if (y) base = new Date(y, mo - 1, da);
+  }
+  const fromFirst = !!g?.first_session;
+  for (let i = 0; out.length < count && i < 120; i++) {
+    const x = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i, hh || 19, mm || 0, 0, 0);
+    if (!days.includes(x.getDay())) continue;
+    if (!fromFirst && x.getTime() <= Date.now()) continue;
+    out.push(x);
   }
   return out;
+}
+async function regenerateRound(groupId) {
+  const rn = roundInfo(groupId).roundNo;
+  await sb.from('eng_schedule').delete().eq('group_id', groupId).eq('round', rn).eq('status', 'planned').is('session_id', null);
+  S.schedule = (S.schedule || []).filter(x => !(x.group_id === groupId && x.round === rn && x.status === 'planned' && !x.session_id));
+  await ensureRound(groupId, rn);
 }
 function roundSlots(groupId = S.groupId, round = null) {
   const rn = round || roundInfo(groupId).roundNo;
@@ -949,15 +962,16 @@ function viewGroups() {
   </div>
 
   ${f ? `<div class="card">
-    <h2>جروب جديد</h2>
+    <h2>${f.edit ? 'تعديل الجروب' : 'جروب جديد'}</h2>
     <label class="field"><span>اسم الجروب</span><input class="input" id="g-name" value="${esc(f.name)}" placeholder="مجموعة السبت"></label>
     <label class="field"><span>المستوى</span><input class="input" id="g-level" value="${esc(f.level)}" placeholder="B1"></label>
     <div class="field"><span>أيام الحصص</span>
       <div class="row">${AR_DAYS.map((d, i) => `<button class="pick-day" data-day="${i}" aria-pressed="${(f.days || []).includes(i)}">${d}</button>`).join('')}</div>
     </div>
     <label class="field"><span>ميعاد الحصة</span><input class="input" id="g-time" type="time" value="${esc(f.time || '19:00')}"></label>
+    <label class="field"><span>تاريخ أول سيشن</span><input class="input" id="g-first" type="date" value="${esc(f.first || '')}"></label>
     <div class="row">
-      <button class="btn primary" data-act="save-group">احفظ</button>
+      <button class="btn primary" data-act="${f.edit ? 'save-group-settings' : 'save-group'}">احفظ</button>
       <button class="btn ghost" data-act="cancel-group">إلغاء</button>
     </div>
   </div>` : ''}
@@ -966,6 +980,7 @@ function viewGroups() {
     <h2>${esc(g.name)}</h2>
     <p class="sub">${esc(g.level || 'بدون مستوى')} · ${groupStudents().length} طالب</p>
     <div class="days">${groupDays(g).map(n => `<span class="day">${AR_DAYS[n]}</span>`).join('')}<span class="day">${esc(fmtClock(groupTime(g)))}</span></div>
+    <button class="btn ghost block sm" data-act="edit-group" style="margin-top:10px">تعديل الأيام والميعاد وأول سيشن</button>
     <div style="margin-top:14px">
     ${students.map(s => `<div class="roster" data-stu="${s.id}" style="cursor:pointer">
       <div class="av">${esc((s.name||'؟').trim().charAt(0))}</div>
@@ -1098,6 +1113,15 @@ function bind() {
       catch (e) { toast('مش عارف أبعته من المتصفح ده'); }
     }
   });
+  act('edit-group', () => {
+    const g = S.groups.find(x => x.id === S.groupId);
+    if (!g) return;
+    const slots = roundSlots(g.id);
+    const first = g.first_session || (slots[0] ? new Date(slots[0].scheduled_at).toISOString().slice(0, 10) : '');
+    S.groupForm = { edit: true, name: g.name, level: g.level || '', days: groupDays(g), time: groupTime(g), first };
+    render();
+  });
+  act('save-group-settings', saveGroupSettings);
   act('new-extra', () => {
     const t = new Date(); S.extra = { date: t.toISOString().slice(0, 10), time: groupTime(S.groups.find(g => g.id === S.groupId)) };
     render();
@@ -1124,17 +1148,11 @@ function bind() {
     const date = $('#ed-date')?.value, time = $('#ed-time')?.value;
     if (!date || !time) return toast('اختار التاريخ والوقت');
     const slot = (S.schedule || []).find(x => x.id === ed.id); if (!slot) return;
-    const oldAt = new Date(slot.scheduled_at).getTime();
-    const newAt = new Date(date + 'T' + time + ':00').getTime();
-    const delta = newAt - oldAt;
-    const later = roundSlots(S.groupId).filter(x => x.status === 'planned' && new Date(x.scheduled_at).getTime() >= oldAt);
-    for (const x of later) {
-      const at = new Date(new Date(x.scheduled_at).getTime() + delta).toISOString();
-      const patch = x.id === ed.id ? { scheduled_at: at, postponed: true } : { scheduled_at: at };
-      const { data } = await sb.from('eng_schedule').update(patch).eq('id', x.id).select();
-      if (data && data[0]) S.schedule = S.schedule.map(y => y.id === x.id ? data[0] : y);
-    }
-    S.slotEdit = null; render(); toast('اتأجل — والباقي اتحرك معاه');
+    const newAt = new Date(date + 'T' + time + ':00').toISOString();
+    const { data, error } = await sb.from('eng_schedule').update({ scheduled_at: newAt, postponed: true }).eq('id', ed.id).select();
+    if (error) return toast('مش عارف أحفظ: ' + error.message);
+    if (data && data[0]) S.schedule = S.schedule.map(y => y.id === ed.id ? data[0] : y);
+    S.slotEdit = null; render(); toast('اتأجلت — الباقي زي ما هو');
   });
   act('add-skill', async () => {
     const name = ($('#sk-name')?.value || '').trim();
@@ -1180,12 +1198,32 @@ async function saveGroup() {
   const days = (S.groupForm?.days || []).slice();
   if (!days.length) return toast('اختار يوم واحد على الأقل');
   const time = $('#g-time').value || '19:00';
+  const first = $('#g-first')?.value || null;
   const schedule = daysLabel({ days }) + ' الساعة ' + fmtClock(time);
   const { data, error } = await sb.from('eng_groups').insert({
-    name, level: $('#g-level').value.trim() || null, schedule, days, session_time: time,
+    name, level: $('#g-level').value.trim() || null, schedule, days, session_time: time, first_session: first,
   }).select().single();
   if (error) return toast('مش عارف أحفظ: ' + error.message);
-  S.groups.push(data); S.groupId = data.id; S.groupForm = null; render();
+  S.groups.push(data); S.groupId = data.id; S.groupForm = null;
+  try { await ensureRound(data.id, 1); } catch (e) {}
+  render();
+}
+
+async function saveGroupSettings() {
+  const g = S.groups.find(x => x.id === S.groupId);
+  if (!g) return;
+  const days = (S.groupForm?.days || []).slice();
+  if (!days.length) return toast('اختار يوم واحد على الأقل');
+  const time = $('#g-time')?.value || groupTime(g);
+  const first = $('#g-first')?.value || null;
+  const { data, error } = await sb.from('eng_groups')
+    .update({ days, session_time: time, first_session: first, schedule: daysLabel({ days }) + ' الساعة ' + fmtClock(time) })
+    .eq('id', g.id).select().single();
+  if (error) return toast('مش عارف أحفظ: ' + error.message);
+  S.groups = S.groups.map(x => x.id === g.id ? data : x);
+  S.groupForm = null;
+  try { await regenerateRound(g.id); } catch (e) { toast('الجدول مش اتجدد: ' + e.message); }
+  render(); toast('اتحفظ والجدول اتجدد');
 }
 
 async function delGroup() {
