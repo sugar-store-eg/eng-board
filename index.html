@@ -307,9 +307,11 @@ function totalOf(p) { return SKILLS.reduce((n, s) => n + (p?.[s.key] || 0), 0); 
 function zeroTaps() { const o = {}; SKILLS.forEach(k => { o[k.key] = 0; }); return o; }
 
 /* ---------- schedule + round helpers ---------- */
+const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5]; // الأسبوع يبدأ بالسبت
 function groupDays(g) {
   const d = Array.isArray(g?.days) ? g.days.filter(n => n >= 0 && n <= 6) : [];
-  return d.length ? [...new Set(d)].sort((a, b) => a - b) : [6, 2];
+  const uniq = [...new Set(d.length ? d : [6, 2])];
+  return uniq.sort((a, b) => WEEK_ORDER.indexOf(a) - WEEK_ORDER.indexOf(b));
 }
 function groupTime(g) { return (g?.session_time || '19:00').slice(0, 5); }
 
