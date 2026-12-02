@@ -801,7 +801,7 @@ function render() {
 
 function notifPanel() {
   if (!S.notifOpen) return '';
-  const list = notifications();
+  const list = S.notifList || [];
   return `<div class="notif-panel" data-act="close-notifs">
     <div class="notif-box" onclick="event.stopPropagation()">
       <div class="notif-head"><span>الإشعارات</span><button class="del-x" data-act="close-notifs">إغلاق</button></div>
@@ -1480,8 +1480,8 @@ function bind() {
   act('theme', toggleTheme);
   act('notifs', () => {
     S.notifOpen = true;
-    const ids = notifications().map(n => n.id);
-    notifMarkRead(ids);
+    S.notifList = notifications();
+    notifMarkRead(S.notifList.map(n => n.id));
     render();
   });
   act('close-notifs', () => { S.notifOpen = false; render(); });
