@@ -556,9 +556,10 @@ async function loadAll() {
   }
   const schGid = S.session?.group_id || S.groupId;
   if (schGid) {
-    const { data: sch } = await sb.from('eng_schedule').select('*').eq('group_id', schGid).order('scheduled_at');
+    const sgids = allGids.length ? allGids : [schGid];
+    const { data: sch } = await sb.from('eng_schedule').select('*').in('group_id', sgids).order('scheduled_at');
     S.schedule = sch || [];
-    try { await ensureRound(schGid, roundInfo(schGid).roundNo); } catch (e) {}
+    for (const g2 of sgids) { try { await ensureRound(g2, roundInfo(g2).roundNo); } catch (e) {} }
   } else {
     S.schedule = [];
   }
