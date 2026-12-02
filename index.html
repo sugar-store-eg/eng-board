@@ -193,6 +193,11 @@
   .rate{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;
     font-weight:700;font-size:14px;color:var(--ink2)}
   .rate.on{background:var(--teal);border-color:var(--teal);color:#fff;box-shadow:0 6px 14px rgba(15,92,78,.18)}
+  .nx-day{font-size:12px;font-weight:700;color:var(--teal);margin:12px 0 2px}
+  .nx-row{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .nx-row:last-child{border-bottom:0}
+  .nx-time{font-weight:800;font-size:13px;color:var(--ink);min-width:52px;font-variant-numeric:tabular-nums}
+  .nx-name{flex:1;min-width:0;font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .slot{display:flex;align-items:center;gap:11px;padding:9px 11px;border:1px solid var(--line);
     border-radius:12px;margin:7px 0;background:#fff}
   .slot.done{background:#FAF9F6;border-color:#EFEDE7}
@@ -279,6 +284,7 @@ const S = {
   ratingRows: [],
   tapRows: [],
   schedule: [],
+  allSchedule: [],
   slotEdit: null,
   extra: null,
   studentId: null,
@@ -473,6 +479,14 @@ async function loadAll() {
     try { await ensureRound(schGid, roundInfo(schGid).roundNo); } catch (e) {}
   } else {
     S.schedule = [];
+  }
+  const gids = (S.groups || []).map(g => g.id);
+  if (gids.length) {
+    const { data: all } = await sb.from('eng_schedule').select('*').in('group_id', gids)
+      .gte('scheduled_at', new Date(Date.now() - 36 * 3600e3).toISOString()).order('scheduled_at').limit(200);
+    S.allSchedule = all || [];
+  } else {
+    S.allSchedule = [];
   }
   const attIds = (S.sessions || []).slice(0, 40).map(x => x.id);
   if (attIds.length) {
@@ -755,7 +769,8 @@ function viewSession() {
   const running = !!S.session;
 
   if (!running) {
-    return `${roundCard(g)}
+    return `${nextCard()}
+    ${roundCard(g)}
     <div class="card">
       <h2>${esc(g?.name || '')}</h2>
       <p class="sub">${students.length} طالب · ${esc(daysLabel(g))} · ${esc(fmtClock(groupTime(g)))}</p>
@@ -814,6 +829,52 @@ function viewSession() {
       <button class="tap two" data-tap="${s.id}" data-d="2">+2</button>
     </div>`).join('')}
   ${list.length ? '' : `<div class="card"><p class="sub">مفيش طلاب في الجروب ده.</p></div>`}`;
+}
+
+function upcomingList(days = 4) {
+  const now = Date.now(), end = now + days * 864e5;
+  return (S.allSchedule || [])
+    .filter(x => x.status === 'planned' && new Date(x.scheduled_at).getTime() >= now - 3 * 3600e3 && new Date(x.scheduled_at).getTime() <= end)
+    .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
+}
+function dayHeading(d) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const t = new Date(d); t.setHours(0, 0, 0, 0);
+  const diff = Math.round((t - today) / 864e5);
+  if (diff === 0) return 'النهاردة';
+  if (diff === 1) return 'بكرة';
+  return d.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', numberingSystem: 'latn' });
+}
+function nextCard() {
+  const list = upcomingList(4);
+  if (!S.groups.length) return '';
+  const groups = {};
+  list.forEach(x => {
+    const d = new Date(x.scheduled_at);
+    const key = isoLocal(d);
+    (groups[key] = groups[key] || []).push(x);
+  });
+  const body = Object.keys(groups).map(key => {
+    const items = groups[key];
+    const d = new Date(items[0].scheduled_at);
+    return `<div class="nx-day">${esc(dayHeading(d))}</div>
+      ${items.map(x => {
+        const g = S.groups.find(y => y.id === x.group_id);
+        const dd = new Date(x.scheduled_at);
+        return `<div class="nx-row">
+          <div class="nx-time">${fmtClock(String(dd.getHours()).padStart(2, '0') + ':' + String(dd.getMinutes()).padStart(2, '0'))}</div>
+          <div class="nx-name">${esc(g?.name || '—')}</div>
+          ${x.kind === 'extra' ? '<span class="tag ex">استثنائي</span>' : ''}${x.postponed ? '<span class="tag ex">مؤجل</span>' : ''}
+        </div>`;
+      }).join('')}`;
+  }).join('');
+  return `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2>الجاي</h2>
+      <span class="muted">${list.length ? 'أقرب 4 أيام' : ''}</span>
+    </div>
+    ${list.length ? body : `<p class="sub" style="margin:6px 0 0">مفيش سيشنات في الأربع أيام الجاية.</p>`}
+  </div>`;
 }
 
 function scheduleCard(g) {
