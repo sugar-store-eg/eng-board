@@ -827,10 +827,9 @@ function viewRate() {
     <button class="btn primary block" data-nav="history">التقارير</button></div>`;
   const students = groupStudents(ses?.group_id || S.groupId);
   const sk = SKILLS.find(k => k.key === S.rateSkill) || SKILLS[0];
-  const doneCount = students.filter(st => { const r = ratingOf(ses.id, st.id); return r && r[sk.key]; }).length;
   return `<div class="card">
     <h2>تقييم سريع</h2>
-    <p class="sub">درجة من 1 لـ 5 لكل طالب. ${doneCount} من ${students.length} اتقيّموا في ${esc(sk.name)}.</p>
+    <p class="sub">درجة من 1 لـ 5 لكل طالب في ${esc(sk.name)}. اللي مش موجود في الحصة سيبه من غير تقييم — مش لازم تكمّل كل حاجة.</p>
     <div class="skills">${SKILLS.map(k => `<button class="skill" data-rskill="${k.key}" aria-pressed="${S.rateSkill === k.key}">${esc(k.name)}</button>`).join('')}</div>
   </div>
   ${students.map(st => {
