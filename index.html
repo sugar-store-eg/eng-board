@@ -1669,7 +1669,7 @@ function bind() {
     if (!g) return;
     const slots = roundSlots(g.id);
     const first = g.first_session || (slots[0] ? isoLocal(new Date(slots[0].scheduled_at)) : '');
-    S.groupForm = { edit: true, name: g.name, level: g.level || '', days: groupDays(g), time: groupTime(g), first, prior: priorOf(g.id) };
+    S.groupForm = { edit: true, name: g.name, level: g.level || '', days: groupDays(g), time: groupTime(g), first, prior: priorOf(g.id) || (first && first < isoLocal(new Date()) ? countPast(first, groupDays(g)) : 0) };
     render();
   });
   act('save-group-settings', saveGroupSettings);
