@@ -1408,8 +1408,72 @@ function viewHome() {
   }).join('') || `<div class="card"><p class="sub">مفيش جروبات لسه. ضيف جروب من تاب الجروبات.</p></div>`}`;
 }
 
+/* ---------------- web push ---------------- */
+const PUSH_PUB = 'BHxiI5qE9ZZFXbiaVdqlC2m-RDtKwv76L1i7sv4OcqBf797-SJamfCCgp7ykpbx9f0iKUrt__mbeqmQdBGXbp0o';
+const PUSH_FN = SUPABASE_URL + '/functions/v1/eng-push';
+function pushSupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function isStandalone() { return !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); }
+function b64ToU8(b) { const p = '='.repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); }
+async function refreshPush() {
+  let st = 'unsupported';
+  try {
+    if (isIOS() && !isStandalone()) st = 'ios-install';
+    else if (!pushSupported()) st = 'unsupported';
+    else if (Notification.permission === 'denied') st = 'denied';
+    else {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      st = sub ? 'on' : 'off';
+    }
+  } catch (e) { st = 'unsupported'; }
+  S.push = st;
+  if (S.view === 'settings') render();
+}
+async function enablePush() {
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { await refreshPush(); return toast('الإذن مش متفعّل'); }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(PUSH_PUB) });
+    const j = sub.toJSON();
+    const { error } = await sb.from('eng_push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, ua: navigator.userAgent.slice(0, 180) }, { onConflict: 'endpoint' });
+    if (error) { await sub.unsubscribe().catch(() => {}); return toast('مش عارف أحفظ الاشتراك: ' + error.message); }
+    await refreshPush(); toast('الإشعارات اتفعّلت على الجهاز ده');
+  } catch (e) { toast('مش عارف أفعّل الإشعارات'); await refreshPush(); }
+}
+async function disablePush() {
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) { await sb.from('eng_push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+  } catch (e) {}
+  await refreshPush(); toast('الإشعارات اتقفلت على الجهاز ده');
+}
+async function testPush() {
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch(PUSH_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token, apikey: SUPABASE_KEY }, body: JSON.stringify({ endpoint: sub?.endpoint }) });
+    const j = await r.json();
+    toast(j.ok ? 'اتبعت إشعار تجريبي' : 'الإشعار مابعتش');
+  } catch (e) { toast('الإشعار مابعتش'); }
+}
+function pushCard() {
+  const m = {
+    'ios-install': ['على الآيفون لازم تثبّت البورد الأول: دوس زرار المشاركة ثم "إضافة إلى الشاشة الرئيسية"، وافتحه من الأيقونة، وبعدها فعّل الإشعارات من هنا.', ''],
+    'unsupported': ['المتصفح ده مش بيدعم إشعارات الموبايل.', ''],
+    'denied': ['الإشعارات مقفولة من إعدادات المتصفح للموقع ده. افتحها من إعدادات الجهاز وارجع.', ''],
+    'off': ['فعّلها عشان توصلك إشعارات الحصص والغياب والتقييم حتى والبورد مقفول.', '<button class="btn primary block" data-act="push-on">فعّل الإشعارات</button>'],
+    'on': ['الإشعارات شغالة على الجهاز ده حتى والبورد مقفول.', '<div class="row" style="gap:8px"><button class="btn block" data-act="push-test" style="flex:1">جرّب إشعار</button><button class="btn ghost block" data-act="push-off" style="flex:1">إيقاف</button></div>'],
+  }[S.push] || ['لحظة…', ''];
+  return `<div class="card"><h2>إشعارات الموبايل</h2><p class="sub">${m[0]}</p>${m[1]}</div>`;
+}
 function viewSettings() {
-  return `<div class="card">
+  if (S.push === undefined) { S.push = null; setTimeout(refreshPush, 0); }
+  return pushCard() + `<div class="card">
     <h2>المهارات</h2>
     <p class="sub">دي اللي تظهر في الحصة والتقييم السريع. الخمسة الأساسية مش بتتشال، وتقدر تضيف مهارة بأي اسم.</p>
     ${SKILLS.map(k => `<div class="roster">
@@ -1668,6 +1732,9 @@ function bind() {
   act('grid-students', () => setGrid('students'));
   act('grid-reports', () => setGrid('reports'));
   act('theme', toggleTheme);
+  act('push-on', enablePush);
+  act('push-off', disablePush);
+  act('push-test', testPush);
   act('notifs', () => {
     S.notifOpen = true;
     S.notifList = notifications();
