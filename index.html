@@ -1200,6 +1200,122 @@ function buildStudentReport(studentId) {
   ].filter(x => x !== '');
   return { st, g, ri, lvl, att, rd, best, weak, lines, text: lines.join('\n') };
 }
+/* ---------------- student report PDF ---------------- */
+async function reportJpeg(r) {
+  try { await document.fonts.load('700 40px Cairo'); await document.fonts.load('500 30px Cairo'); } catch (e) {}
+  const W = 1240, H = 1754, M = 90, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  const F = (w, px) => `${w} ${px}px Cairo, "Segoe UI", Arial, sans-serif`;
+  const TEAL = '#0F5C4E', INK = '#16302b', MUTE = '#5b6b66', LINE = '#e3ded0';
+  c.direction = 'rtl'; c.textBaseline = 'alphabetic';
+  c.fillStyle = '#F7F5EF'; c.fillRect(0, 0, W, H);
+  c.fillStyle = TEAL; c.fillRect(0, 0, W, 300);
+  c.textAlign = 'right';
+  c.fillStyle = '#E9D9B4'; c.font = F(600, 34); c.fillText('تقرير الطالب', W - M, 100);
+  c.fillStyle = '#fff'; c.font = F(800, 82); c.fillText(r.st.name, W - M, 205);
+  c.fillStyle = 'rgba(255,255,255,.85)'; c.font = F(500, 32);
+  c.fillText(`${r.g?.name || ''} · الراوند ${r.ri.roundNo} · سيشن ${Math.max(1, r.ri.pos)} من ${ROUND_SESSIONS}`, W - M, 260);
+  const rr = (x, y, w, h, rad, fill, stroke) => {
+    c.beginPath(); c.roundRect(x, y, w, h, rad);
+    if (fill) { c.fillStyle = fill; c.fill(); }
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); }
+  };
+  // date + level pill
+  const dstr = new Date().toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric', numberingSystem: 'latn' });
+  c.fillStyle = MUTE; c.font = F(500, 28); c.textAlign = 'left'; c.fillText(dstr, M, 345);
+  c.textAlign = 'right';
+  const lv = r.lvl.avg ? levelLabel(r.lvl.avg) : 'لسه من غير تقييم';
+  c.font = F(700, 32);
+  const lw = c.measureText(lv).width + 60;
+  rr(W - M - lw, 305, lw, 56, 28, '#DDEFE9');
+  c.fillStyle = TEAL; c.textAlign = 'center'; c.fillText(lv, W - M - lw / 2, 345);
+  // stats
+  const stats = [[r.lvl.avg || '—', 'متوسط التقييم من 5'], [r.att.present, 'حضور'], [r.att.absent, 'غياب'], [r.rd.points, 'نقاط الراوند']];
+  const bw = (W - 2 * M - 3 * 24) / 4;
+  stats.forEach((s, i) => {
+    const x = W - M - bw - i * (bw + 24);
+    rr(x, 400, bw, 170, 24, '#fff', LINE);
+    c.fillStyle = TEAL; c.font = F(800, 64); c.textAlign = 'center'; c.fillText(String(s[0]), x + bw / 2, 480);
+    c.fillStyle = MUTE; c.font = F(500, 26); c.fillText(s[1], x + bw / 2, 535);
+  });
+  // skills
+  c.textAlign = 'right'; c.fillStyle = INK; c.font = F(800, 42); c.fillText('المهارات ودرجاتها', W - M, 650);
+  let y = 700;
+  const maxN = Math.max(1, SKILLS.length);
+  const rowH = Math.min(86, Math.floor(560 / maxN));
+  SKILLS.forEach(k => {
+    const v = r.lvl.skills[k.key] || 0;
+    c.textAlign = 'right'; c.fillStyle = INK; c.font = F(600, 32); c.fillText(k.name, W - M, y + 36);
+    const bx = M + 90, bwid = W - 2 * M - 90 - 300;
+    rr(bx, y + 12, bwid, 30, 15, '#ECE8DB');
+    if (v) rr(bx + bwid - bwid * (v / 5), y + 12, bwid * (v / 5), 30, 15, TEAL);
+    c.textAlign = 'left'; c.fillStyle = TEAL; c.font = F(800, 34); c.fillText(v ? v.toFixed(1) : '—', M, y + 40);
+    y += rowH;
+  });
+  y += 20;
+  // notes
+  c.textAlign = 'right'; c.fillStyle = INK; c.font = F(800, 42); c.fillText('ملاحظات', W - M, y + 30); y += 70;
+  const notes = [];
+  if (r.best) notes.push(`أقوى مهارة عنده: ${r.best.name}.`);
+  if (r.weak) notes.push(`يحتاج يشتغل على ${r.weak.name}، وهي أضعف مهارة عنده دلوقتي.`);
+  if (r.att.streak >= 2) notes.push(`غاب ${r.att.streak} حصص ورا بعض. محتاج متابعة.`);
+  else if (r.att.absent) notes.push(`غاب ${r.att.absent} حصة في الراوند الحالي.`);
+  else if (r.att.total) notes.push('حضوره منتظم في الراوند الحالي.');
+  if (!notes.length) notes.push('لسه مفيش تقييمات كفاية. التقرير هيتحدث بعد الحصص الجاية.');
+  c.font = F(500, 32);
+  notes.slice(0, 4).forEach(n => {
+    rr(M, y, W - 2 * M, 84, 18, '#FBF3DE');
+    c.fillStyle = '#5c4510'; c.textAlign = 'right'; c.fillText(n, W - M - 28, y + 54, W - 2 * M - 56);
+    y += 100;
+  });
+  c.fillStyle = MUTE; c.font = F(500, 26); c.textAlign = 'center';
+  c.fillText('بورد الحصص', W / 2, H - 60);
+  return await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.92));
+}
+async function jpegToPdf(jpegBlob) {
+  const img = new Uint8Array(await jpegBlob.arrayBuffer());
+  // read JPEG size from SOF marker
+  let w = 0, h = 0;
+  for (let i = 2; i < img.length;) {
+    if (img[i] !== 0xFF) { i++; continue; }
+    const m = img[i + 1];
+    if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) { h = (img[i + 5] << 8) | img[i + 6]; w = (img[i + 7] << 8) | img[i + 8]; break; }
+    i += 2 + ((img[i + 2] << 8) | img[i + 3]);
+  }
+  const enc = new TextEncoder(), parts = [], offs = [];
+  let len = 0;
+  const push = (u) => { parts.push(u); len += u.length; };
+  const str = (s) => push(enc.encode(s));
+  str('%PDF-1.4\n');
+  const obj = (n, body) => { offs[n] = len; str(`${n} 0 obj\n${body}\nendobj\n`); };
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>');
+  const content = 'q 595 0 0 842 0 0 cm /Im0 Do Q';
+  obj(4, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  offs[5] = len;
+  str(`5 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`);
+  push(img); str('\nendstream\nendobj\n');
+  const xref = len;
+  str('xref\n0 6\n0000000000 65535 f \n');
+  for (let n = 1; n <= 5; n++) str(String(offs[n]).padStart(10, '0') + ' 00000 n \n');
+  str(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+async function makeReportPdf() {
+  const r = buildStudentReport(S.studentId);
+  if (!r.st) return null;
+  const pdf = await jpegToPdf(await reportJpeg(r));
+  const name = `تقرير ${r.st.name}.pdf`;
+  return { file: new File([pdf], name, { type: 'application/pdf' }), name, r };
+}
+function downloadFile(file) {
+  const u = URL.createObjectURL(file), a = document.createElement('a');
+  a.href = u; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+
 function viewStudent() {
   const r = buildStudentReport(S.studentId);
   if (!r.st) return `<div class="card"><p class="sub">الطالب مش موجود.</p><button class="btn block" data-nav="session">رجوع</button></div>`;
@@ -1221,8 +1337,11 @@ function viewStudent() {
     </div>
     ${SKILLS.map(bar).join('')}
     ${r.weak ? `<div class="callout">يشتغل على <b>${esc(r.weak.name)}</b> — دي أضعف مهارة عنده دلوقتي.</div>` : ''}
-    <button class="btn primary block" data-act="share-report">ابعت التقرير للطالب</button>
-    <button class="btn block" data-act="copy-report" style="margin-top:8px">انسخ التقرير</button>
+    <div class="row" style="gap:8px;margin-top:6px">
+      <button class="btn block" data-act="pdf-report" style="flex:1">PDF</button>
+      <button class="btn primary block" data-act="wa-report" style="flex:2">واتساب (PDF)</button>
+    </div>
+    <button class="btn block" data-act="copy-report" style="margin-top:8px">انسخ التقرير كنص</button>
     <button class="btn ghost block" data-nav="session" style="margin-top:8px">رجوع</button>
   </div>`;
 }
@@ -1506,6 +1625,23 @@ function bind() {
     const r = buildStudentReport(S.studentId);
     try { await navigator.clipboard.writeText(r.text); toast('التقرير اتنسخ'); }
     catch (e) { toast('مش عارف أنسخ — حدد النص بإيدك'); }
+  });
+  act('pdf-report', async () => {
+    toast('بجهّز الـ PDF…');
+    try { const x = await makeReportPdf(); if (x) { downloadFile(x.file); toast('الـ PDF اتنزّل'); } }
+    catch (e) { toast('مش عارف أعمل الـ PDF: ' + e.message); }
+  });
+  act('wa-report', async () => {
+    toast('بجهّز الـ PDF…');
+    let x;
+    try { x = await makeReportPdf(); } catch (e) { return toast('مش عارف أعمل الـ PDF: ' + e.message); }
+    if (!x) return;
+    if (navigator.canShare && navigator.canShare({ files: [x.file] })) {
+      try { await navigator.share({ files: [x.file], title: 'تقرير ' + x.r.st.name }); }
+      catch (e) { if (e && e.name !== 'AbortError') { downloadFile(x.file); toast('نزّلت الملف، ابعته من واتساب'); } }
+    } else {
+      downloadFile(x.file); toast('المتصفح مش بيدعم المشاركة. الملف اتنزّل، ابعته من واتساب');
+    }
   });
   act('share-report', async () => {
     const r = buildStudentReport(S.studentId);
