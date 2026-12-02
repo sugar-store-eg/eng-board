@@ -36,7 +36,7 @@
     background:var(--bg); color:var(--ink);
     font-family:"Cairo","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
     font-weight:500; font-size:15px; line-height:1.65;
-    padding-bottom:calc(104px + env(safe-area-inset-bottom));
+    padding-bottom:calc(86px + env(safe-area-inset-bottom));
     -webkit-font-smoothing:antialiased;
   }
   h1,h2,h3{font-weight:700;letter-spacing:-.2px;margin:0}
@@ -174,8 +174,21 @@
   .av{width:30px;height:30px;border-radius:50%;background:var(--teal-50);border:1px solid #DDEBE6;color:var(--teal);
     font-size:13px;font-weight:800;display:grid;place-items:center;flex:0 0 auto}
   .roster .nm{flex:1;min-width:0;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .del-x{width:32px;height:32px;border-radius:10px;background:var(--red-soft);border:1px solid #F3D6D2;
-    color:var(--red);font-size:15px;font-weight:700;display:grid;place-items:center;flex:0 0 auto}
+  .del-x{height:30px;padding:0 10px;border-radius:9px;background:#fff;border:1px solid var(--line);
+    color:var(--ink3);font-size:11.5px;font-weight:600;flex:0 0 auto}
+  .del-x:active{background:var(--red-soft);border-color:#F3D6D2;color:var(--red)}
+  .quiet{display:block;width:100%;margin-top:14px;padding:9px;border-radius:10px;
+    font-size:12.5px;font-weight:600;color:var(--ink3)}
+  .quiet:active{background:var(--red-soft);color:var(--red)}
+  .att-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .att-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;
+    border:1px solid #DDEBE6;background:var(--teal-50);color:var(--teal);font-size:13px;font-weight:600}
+  .att-chip.absent{background:var(--red-soft);border-color:#F3D6D2;color:var(--red)}
+  .att-chip i{font-style:normal;font-weight:800;font-size:12px}
+  .st.off{opacity:.55}
+  .att-line{font-size:11.5px;color:var(--ink2);font-weight:500;margin-top:2px}
+  .att-line b{color:var(--teal);font-weight:700}
+  .att-line b.z{color:var(--red)}
   .grow{display:flex;align-items:center;gap:10px;width:100%;text-align:right;padding:11px 13px;border:1px solid var(--line);
     border-radius:13px;margin:7px 0;background:var(--card);box-shadow:var(--sh-sm)}
   .grow[aria-current="true"]{border-color:var(--teal);background:var(--teal-50);box-shadow:0 0 0 1px var(--teal) inset}
@@ -189,17 +202,14 @@
     background:var(--teal-50);border:1px solid #DDEBE6;border-radius:10px;padding:3px 10px}
 
   /* install (PWA) */
-  .pwa-install{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:45;
-    max-width:420px;margin:0 auto;padding:13px 16px;border-radius:14px;background:var(--teal);color:#fff;
-    font-size:14.5px;font-weight:700;box-shadow:0 10px 26px rgba(15,92,78,.28);display:flex;align-items:center;justify-content:center;gap:8px}
-  .pwa-install[hidden]{display:none}
-  .pwa-install:active{transform:scale(.98)}
-  .pwa-ios-hint{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:45;
-    max-width:420px;margin:0 auto;padding:12px 14px;border-radius:14px;background:#fff;border:1px solid var(--line);
-    color:var(--ink2);font-size:12.5px;font-weight:500;line-height:1.7;box-shadow:var(--sh);text-align:center}
+  .pwa-banner{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--teal-50);
+    border-bottom:1px solid #DDEBE6;color:var(--teal);font-size:12.5px;font-weight:600;line-height:1.6}
+  .pwa-banner .b{margin-inline-start:auto;flex:0 0 auto;background:var(--teal);color:#fff;border-radius:10px;
+    padding:7px 13px;font-size:12.5px;font-weight:700}
 </style>
 </head>
 <body>
+<div id="pwaSlot"></div>
 <div id="root"></div>
 <div id="toast" class="toast hidden"><div id="toast-msg"></div></div>
 
@@ -229,6 +239,7 @@ const S = {
   groups: [],
   students: [],
   sessions: [],
+  attRows: [],
   groupId: null,
   session: null,
   taps: {},
@@ -329,6 +340,49 @@ async function loadAll() {
   } else {
     S.sessions = [];
   }
+  const attIds = (S.sessions || []).slice(0, 40).map(x => x.id);
+  if (attIds.length) {
+    const { data: att } = await sb.from('eng_attendance').select('*').in('session_id', attIds);
+    S.attRows = att || [];
+  } else {
+    S.attRows = [];
+  }
+}
+
+/* ---------- attendance ---------- */
+function roundSessionIds(groupId) {
+  const ended = (S.sessions || []).filter(s => s.group_id === groupId && s.ended_at).slice(0, ROUND_SESSIONS).map(s => s.id);
+  if (S.session && S.session.group_id === groupId && !ended.includes(S.session.id)) ended.unshift(S.session.id);
+  return ended;
+}
+function attStatus(sessionId, studentId) {
+  const r = (S.attRows || []).find(x => x.session_id === sessionId && x.student_id === studentId);
+  return r ? r.status : 'present';
+}
+function studentAtt(studentId, groupId = S.groupId) {
+  const ids = roundSessionIds(groupId);
+  const stu = (S.students || []).find(x => x.id === studentId);
+  const start = stu?.created_at ? new Date(stu.created_at).getTime() : 0;
+  const starts = {};
+  (S.sessions || []).forEach(x => { starts[x.id] = new Date(x.started_at).getTime(); });
+  if (S.session) starts[S.session.id] = new Date(S.session.started_at).getTime();
+  const mine = ids.filter(id => (starts[id] || 0) >= start - 60000);
+  const map = {};
+  (S.attRows || []).forEach(r => { if (r.student_id === studentId) map[r.session_id] = r.status; });
+  let present = 0, absent = 0, streak = 0;
+  mine.forEach(id => { (map[id] || 'present') === 'absent' ? absent++ : present++; });
+  for (const id of mine) { if ((map[id] || 'present') === 'absent') streak++; else break; }
+  return { present, absent, total: mine.length, streak };
+}
+async function setAtt(studentId, status) {
+  if (!S.session) return;
+  if (attStatus(S.session.id, studentId) === status) return;
+  S.attRows = (S.attRows || []).filter(r => !(r.session_id === S.session.id && r.student_id === studentId));
+  S.attRows.push({ session_id: S.session.id, student_id: studentId, status });
+  render();
+  const { error } = await sb.from('eng_attendance')
+    .upsert({ session_id: S.session.id, student_id: studentId, status, marked_at: new Date().toISOString() }, { onConflict: 'session_id,student_id' });
+  if (error) toast('مش عارف أحفظ الحضور: ' + error.message);
 }
 
 function groupStudents(groupId = S.groupId) {
@@ -514,7 +568,7 @@ function viewSession() {
       <button class="btn primary block" data-act="start" ${S.busy ? 'disabled' : ''}>ابدأ الحصة</button>
     </div>
     ${groupPicker()}
-    <div class="card"><h2>الطلاب</h2>${students.length ? students.map(s => `<div class="roster"><div class="av">${esc((s.name||'؟').trim().charAt(0))}</div><div class="nm">${esc(s.name)}</div></div>`).join('') : `<p class="sub">مفيش طلاب في الجروب ده.</p>`}</div>`;
+    <div class="card"><h2>الطلاب</h2>${students.length ? students.map(s => { const a = studentAtt(s.id); return `<div class="roster"><div class="av">${esc((s.name||'؟').trim().charAt(0))}</div><div style="flex:1;min-width:0"><div class="nm">${esc(s.name)}</div><div class="att-line">حضور <b>${a.present}</b> · غياب <b class="${a.absent ? 'z' : ''}">${a.absent}</b></div></div></div>`; }).join('') : `<p class="sub">مفيش طلاب في الجروب ده.</p>`}</div>`;
   }
 
   const list = students.map(s => {
@@ -539,14 +593,25 @@ function viewSession() {
     </div>`;
   }
 
-  return `<div class="skills">${SKILLS.map(s =>
+  const absentCount = students.filter(s => attStatus(S.session.id, s.id) === 'absent').length;
+  return `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2>الحضور</h2>
+      <span class="muted">${absentCount ? absentCount + ' غايب' : 'كله حاضر'}</span>
+    </div>
+    <div class="att-chips">${students.map(s => {
+      const st = attStatus(S.session.id, s.id);
+      return `<button class="att-chip ${st === 'absent' ? 'absent' : ''}" data-att="${s.id}"><i>${st === 'absent' ? '✕' : '✓'}</i>${esc(s.name)}</button>`;
+    }).join('')}</div>
+  </div>
+  <div class="skills">${SKILLS.map(s =>
     `<button class="skill" data-skill="${s.id}" aria-pressed="${S.skill === s.id}">${s.label}</button>`).join('')}
   </div>
   <div class="card" style="padding:11px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px">
     <span class="muted"><span class="dot ${S.online ? 'ok' : ''}"></span>${S.online ? 'بيتحفظ أول بأول' : 'بيحاول تاني…'}</span>
     <button class="btn sm" data-act="toggle-lb">شوف الترتيب</button>
   </div>
-  ${list.map(s => `<div class="st" data-st="${s.id}">
+  ${list.map(s => `<div class="st ${attStatus(S.session.id, s.id) === 'absent' ? 'off' : ''}" data-st="${s.id}">
       <button class="tap minus" data-tap="${s.id}" data-d="-1">−1</button>
       <div class="nm">${esc(s.name)}</div>
       <div class="sc ${s.total ? '' : 'zero'}">${s.total}</div>
@@ -591,23 +656,21 @@ function viewGroups() {
   </div>` : ''}
 
   ${g ? `<div class="card">
-    <div class="row" style="justify-content:space-between;align-items:center">
-      <h2>${esc(g.name)}</h2>
-      <button class="btn danger sm" data-act="del-group">احذف الجروب</button>
-    </div>
+    <h2>${esc(g.name)}</h2>
     <p class="sub">${esc(g.level || 'بدون مستوى')} · ${groupStudents().length} طالب</p>
     <div class="days">${groupDays(g).map(n => `<span class="day">${AR_DAYS[n]}</span>`).join('')}<span class="day">${esc(fmtClock(groupTime(g)))}</span></div>
     <div style="margin-top:14px">
     ${students.map(s => `<div class="roster">
       <div class="av">${esc((s.name||'؟').trim().charAt(0))}</div>
       <div class="nm">${esc(s.name)}</div>
-      <button class="del-x" data-del-student="${s.id}" aria-label="حذف ${esc(s.name)}">✕</button>
+      <button class="del-x" data-del-student="${s.id}" aria-label="إزالة ${esc(s.name)}">إزالة</button>
     </div>`).join('') || `<p class="sub">مفيش طلاب. ضيف أسماء من تحت.</p>`}
     </div>
     <label class="field"><span>أسماء طلاب جداد (اسم في كل سطر)</span>
       <textarea class="input" id="st-names" rows="3" placeholder="سارة&#10;محمود">${esc(S.studentDraft)}</textarea>
     </label>
     <button class="btn primary block" data-act="add-students">ضيف الطلاب</button>
+    <button class="quiet" data-act="del-group">حذف الجروب</button>
   </div>` : ''}`;
 }
 
@@ -670,6 +733,9 @@ function bind() {
     render();
   });
   root.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => { S.skill = b.dataset.skill; render(); });
+  root.querySelectorAll('[data-att]').forEach(b => b.onclick = () => {
+    setAtt(b.dataset.att, attStatus(S.session.id, b.dataset.att) === 'absent' ? 'present' : 'absent');
+  });
   root.querySelectorAll('[data-tap]').forEach(b => b.onclick = () => tap(b.dataset.tap, Number(b.dataset.d)));
   root.querySelectorAll('[data-group]').forEach(b => b.onclick = async () => {
     if (S.session) return toast('فيه حصة شغالة — أنهيها الأول');
@@ -772,37 +838,31 @@ sb.auth.onAuthStateChange((evt) => { if (evt === 'SIGNED_OUT') { S.view = 'login
 boot();
 </script>
 
-<button id="pwaInstall" class="pwa-install" hidden>📲 ثبّت البورد على الموبايل</button>
 <script>
 (function(){
-  var btn=document.getElementById('pwaInstall');
-  var deferred=null;
+  var slot=document.getElementById('pwaSlot'), banner=null, deferred=null;
+  function makeBanner(text,label,onClick){
+    var el=document.createElement('div'); el.className='pwa-banner';
+    var t=document.createElement('span'); t.textContent=text; el.appendChild(t);
+    if(label){var b=document.createElement('button'); b.className='b'; b.textContent=label; b.onclick=onClick; el.appendChild(b);}
+    slot.appendChild(el); return el;
+  }
+  function dropBanner(){ if(banner&&banner.parentNode)banner.parentNode.removeChild(banner); banner=null; }
   window.addEventListener('beforeinstallprompt',function(e){
-    e.preventDefault();
-    deferred=e;
-    document.documentElement.dataset.installable='1';
-    if(btn)btn.hidden=false;
-  });
-  if(btn){
-    btn.addEventListener('click',async function(){
+    e.preventDefault(); deferred=e;
+    if(banner)return;
+    banner=makeBanner('ثبّت البورد على شاشة الموبايل','تثبيت',async function(){
       if(!deferred)return;
       deferred.prompt();
       try{await deferred.userChoice;}catch(err){}
-      deferred=null;btn.hidden=true;
-      delete document.documentElement.dataset.installable;
+      deferred=null; dropBanner();
     });
-  }
-  window.addEventListener('appinstalled',function(){
-    if(btn)btn.hidden=true;
-    document.documentElement.dataset.installable='installed';
   });
+  window.addEventListener('appinstalled',function(){ dropBanner(); });
   var isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)&&!window.MSStream;
   var standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   if(isIOS&&!standalone){
-    var h=document.createElement('div');
-    h.className='pwa-ios-hint';
-    h.textContent='لتثبيت البورد: زرار المشاركة ⤴️ ← «إضافة إلى الشاشة الرئيسية»';
-    document.body.appendChild(h);
+    banner=makeBanner('لتثبيت البورد: زرار المشاركة ⤴️ ← «إضافة إلى الشاشة الرئيسية»');
   }
   if('serviceWorker' in navigator){
     window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
