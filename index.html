@@ -193,6 +193,12 @@
   .rate{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;
     font-weight:700;font-size:14px;color:var(--ink2)}
   .rate.on{background:var(--teal);border-color:var(--teal);color:#fff;box-shadow:0 6px 14px rgba(15,92,78,.18)}
+  .sk-row{display:flex;align-items:center;gap:10px;margin:9px 0;font-size:13px;font-weight:600;color:var(--ink2)}
+  .sk-row span{width:52px}
+  .sk-row b{width:26px;text-align:left;font-size:12.5px;color:var(--teal)}
+  .sk-bar{flex:1;height:8px;border-radius:999px;background:#EFEDE7;overflow:hidden}
+  .sk-bar i{display:block;height:100%;border-radius:999px;background:var(--teal)}
+  .stat b.z{color:var(--red)}
   .grow{display:flex;align-items:center;gap:10px;width:100%;text-align:right;padding:11px 13px;border:1px solid var(--line);
     border-radius:13px;margin:7px 0;background:var(--card);box-shadow:var(--sh-sm)}
   .grow[aria-current="true"]{border-color:var(--teal);background:var(--teal-50);box-shadow:0 0 0 1px var(--teal) inset}
@@ -245,6 +251,8 @@ const S = {
   sessions: [],
   attRows: [],
   ratingRows: [],
+  tapRows: [],
+  studentId: null,
   rateSkill: 'speaking',
   rateSession: null,
   groupId: null,
@@ -349,15 +357,18 @@ async function loadAll() {
   }
   const attIds = (S.sessions || []).slice(0, 40).map(x => x.id);
   if (attIds.length) {
-    const [{ data: att }, { data: rt }] = await Promise.all([
+    const [{ data: att }, { data: rt }, { data: tp }] = await Promise.all([
       sb.from('eng_attendance').select('*').in('session_id', attIds),
       sb.from('eng_ratings').select('*').in('session_id', attIds),
+      sb.from('eng_taps').select('*').in('session_id', attIds),
     ]);
     S.attRows = att || [];
     S.ratingRows = rt || [];
+    S.tapRows = tp || [];
   } else {
     S.attRows = [];
     S.ratingRows = [];
+    S.tapRows = [];
   }
 }
 
@@ -559,6 +570,7 @@ function nav() {
 
 function body() {
   if (S.view === 'rate') return viewRate();
+  if (S.view === 'student') return viewStudent();
   if (S.view === 'groups') return viewGroups();
   if (S.view === 'history') return viewHistory();
   if (S.view === 'report') return viewReport();
@@ -625,7 +637,7 @@ function viewSession() {
       <button class="btn primary block" data-act="start" ${S.busy ? 'disabled' : ''}>ابدأ الحصة</button>
     </div>
     ${groupPicker()}
-    <div class="card"><h2>الطلاب</h2>${students.length ? students.map(s => { const a = studentAtt(s.id); return `<div class="roster"><div class="av">${esc((s.name||'؟').trim().charAt(0))}</div><div style="flex:1;min-width:0"><div class="nm">${esc(s.name)}</div>${a.total ? `<div class="att-line">حضور <b>${a.present}</b> · غياب <b class="${a.absent ? 'z' : ''}">${a.absent}</b></div>` : `<div class="att-line">لسه محصلش حصص في الراوند</div>`}</div></div>`; }).join('') : `<p class="sub">مفيش طلاب في الجروب ده.</p>`}</div>`;
+    <div class="card"><h2>الطلاب</h2>${students.length ? students.map(s => { const a = studentAtt(s.id); return `<div class="roster" data-stu="${s.id}" style="cursor:pointer"><div class="av">${esc((s.name||'؟').trim().charAt(0))}</div><div style="flex:1;min-width:0"><div class="nm">${esc(s.name)}</div>${a.total ? `<div class="att-line">حضور <b>${a.present}</b> · غياب <b class="${a.absent ? 'z' : ''}">${a.absent}</b></div>` : `<div class="att-line">لسه محصلش حصص في الراوند</div>`}</div></div>`; }).join('') : `<p class="sub">مفيش طلاب في الجروب ده.</p>`}</div>`;
   }
 
   const list = students.map(s => {
@@ -709,6 +721,68 @@ function viewRate() {
     </div>`;
   }).join('') || `<div class="card"><p class="sub">مفيش طلاب في الجروب ده.</p></div>`}
   <button class="btn primary block" data-act="finish-rate">خلص — شوف تقرير الحصة</button>`;
+}
+
+/* ---------- student report ---------- */
+function studentRound(studentId) {
+  const ids = roundSessionIds(S.groupId);
+  const taps = (S.tapRows || []).filter(t => t.student_id === studentId && ids.includes(t.session_id));
+  const skills = zeroTaps();
+  taps.forEach(t => { skills[t.skill] = (skills[t.skill] || 0) + t.delta; });
+  const points = taps.reduce((n, t) => n + t.delta, 0);
+  const last = (S.sessions || []).filter(x => x.ended_at).slice(0, 1)[0];
+  const lastPoints = last ? taps.filter(t => t.session_id === last.id).reduce((n, t) => n + t.delta, 0) : 0;
+  return { ids, points, skills, last, lastPoints, sessions: ids.length };
+}
+function buildStudentReport(studentId) {
+  const st = (S.students || []).find(x => x.id === studentId);
+  const g = S.groups.find(x => x.id === S.groupId);
+  const ri = roundInfo(S.groupId);
+  const lvl = studentLevel(studentId);
+  const att = studentAtt(studentId);
+  const rd = studentRound(studentId);
+  const skillRank = SKILLS.map(k => ({ ...k, v: lvl.skills[k.id] || 0 })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+  const best = skillRank[0] || null;
+  const weak = lvl.weakest;
+  const lastDate = rd.last ? new Date(rd.last.started_at).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', numberingSystem: 'latn' }) : '';
+  const lines = [
+    `تقرير ${st?.name || ''} — ${g?.name || ''}`,
+    `الراوند ${ri.roundNo} · سيشن ${Math.max(1, ri.pos)} من ${ROUND_SESSIONS}`,
+    '',
+    lvl.avg ? `المستوى: ${levelLabel(lvl.avg)} (${lvl.avg} من 5)` : 'المستوى: لسه من غير تقييم',
+    `الحضور: ${att.present} من ${att.total || rd.sessions} حصة${att.absent ? ' (غياب ' + att.absent + ')' : ''}`,
+    `النقاط في الراوند: ${rd.points}`,
+    best ? `أقوى مهارة: ${best.label}` : '',
+    weak ? `محتاج يشتغل على: ${weak.label}` : '',
+    rd.last ? `آخر حصة: ${lastDate} — ${rd.lastPoints} نقطة` : '',
+  ].filter(x => x !== '');
+  return { st, g, ri, lvl, att, rd, best, weak, lines, text: lines.join('\n') };
+}
+function viewStudent() {
+  const r = buildStudentReport(S.studentId);
+  if (!r.st) return `<div class="card"><p class="sub">الطالب مش موجود.</p><button class="btn block" data-nav="session">رجوع</button></div>`;
+  const bar = (k) => {
+    const v = r.lvl.skills[k.id] || 0;
+    return `<div class="sk-row"><span>${k.label}</span><div class="sk-bar"><i style="width:${(v / 5) * 100}%"></i></div><b>${v ? v.toFixed(1) : '—'}</b></div>`;
+  };
+  return `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2>${esc(r.st.name)}</h2>
+      <span class="pill">${esc(levelLabel(r.lvl.avg))}</span>
+    </div>
+    <p class="sub">${esc(r.g?.name || '')} · الراوند ${r.ri.roundNo} · سيشن ${Math.max(1, r.ri.pos)} من ${ROUND_SESSIONS}</p>
+    <div class="stats">
+      <div class="stat"><b>${r.lvl.avg || '—'}</b><span>من 5</span></div>
+      <div class="stat"><b>${r.att.present}</b><span>حضور</span></div>
+      <div class="stat"><b class="${r.att.absent ? 'z' : ''}">${r.att.absent}</b><span>غياب</span></div>
+      <div class="stat"><b>${r.rd.points}</b><span>نقطة</span></div>
+    </div>
+    ${SKILLS.map(bar).join('')}
+    ${r.weak ? `<div class="callout">يشتغل على <b>${esc(r.weak.label)}</b> — دي أضعف مهارة عنده دلوقتي.</div>` : ''}
+    <button class="btn primary block" data-act="share-report">ابعت التقرير للطالب</button>
+    <button class="btn block" data-act="copy-report" style="margin-top:8px">انسخ التقرير</button>
+    <button class="btn ghost block" data-nav="session" style="margin-top:8px">رجوع</button>
+  </div>`;
 }
 
 function viewGroups() {
@@ -821,6 +895,10 @@ function bind() {
     setAtt(b.dataset.att, attStatus(S.session.id, b.dataset.att) === 'absent' ? 'present' : 'absent');
   });
   root.querySelectorAll('[data-rskill]').forEach(b => b.onclick = () => { S.rateSkill = b.dataset.rskill; render(); });
+  root.querySelectorAll('[data-stu]').forEach(b => b.onclick = (e) => {
+    if (e.target.closest('button')) return;
+    S.studentId = b.dataset.stu; S.view = 'student'; render();
+  });
   root.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => setRating(b.dataset.rate, S.rateSkill, Number(b.dataset.n)));
   root.querySelectorAll('[data-tap]').forEach(b => b.onclick = () => tap(b.dataset.tap, Number(b.dataset.d)));
   root.querySelectorAll('[data-group]').forEach(b => b.onclick = async () => {
@@ -839,6 +917,20 @@ function bind() {
   });
   const act = (name, fn) => { const el = root.querySelector(`[data-act="${name}"]`); if (el) el.onclick = fn; };
   act('start', startSession);
+  act('copy-report', async () => {
+    const r = buildStudentReport(S.studentId);
+    try { await navigator.clipboard.writeText(r.text); toast('التقرير اتنسخ'); }
+    catch (e) { toast('مش عارف أنسخ — حدد النص بإيدك'); }
+  });
+  act('share-report', async () => {
+    const r = buildStudentReport(S.studentId);
+    if (navigator.share) {
+      try { await navigator.share({ title: 'تقرير ' + (r.st?.name || ''), text: r.text }); } catch (e) {}
+    } else {
+      try { await navigator.clipboard.writeText(r.text); toast('التقرير اتنسخ — ابعته للطالب'); }
+      catch (e) { toast('مش عارف أبعته من المتصفح ده'); }
+    }
+  });
   act('finish-rate', async () => {
     S.rateSession = null; S.view = 'report'; render();
     try { await loadAll(); } catch (e) {}
