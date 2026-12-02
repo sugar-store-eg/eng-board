@@ -324,6 +324,13 @@ function groupDays(g) {
 }
 function groupTime(g) { return (g?.session_time || '19:00').slice(0, 5); }
 
+function fmtHuman(dateStr, timeStr) {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr + 'T' + (timeStr || '00:00') + ':00');
+  if (isNaN(d)) return dateStr;
+  const day = d.toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric', month: 'long', numberingSystem: 'latn' });
+  return day + ' · ' + fmtClock(timeStr || '00:00');
+}
 function fmtClock(hhmm) {
   const [h, m] = String(hhmm || '19:00').split(':').map(Number);
   const h12 = ((h + 11) % 12) + 1;
@@ -828,7 +835,7 @@ function scheduleCard(g) {
         <div class="edit-cmp">
           <div><span>الميعاد الحالي</span><b>${fmtClock(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'))}</b></div>
           <div class="arw">←</div>
-          <div><span>الميعاد الجديد</span><b id="ed-preview">${esc(S.slotEdit.date)} · ${esc(S.slotEdit.time)}</b></div>
+          <div><span>الميعاد الجديد</span><b id="ed-preview">${esc(fmtHuman(S.slotEdit.date, S.slotEdit.time))}</b></div>
         </div>
         <label class="field" style="margin:0"><span>تاريخ جديد</span><input class="input" type="date" id="ed-date" value="${esc(S.slotEdit.date)}"></label>
         <label class="field" style="margin:8px 0 0"><span>وقت جديد</span><input class="input" type="time" id="ed-time" value="${esc(S.slotEdit.time)}"></label>
@@ -1084,7 +1091,7 @@ function bind() {
   });
   const edD = root.querySelector('#ed-date'), edT = root.querySelector('#ed-time');
   if (edD && edT) {
-    const upd = () => { const p = root.querySelector('#ed-preview'); if (p) p.textContent = (edD.value || '—') + ' · ' + (edT.value || '—'); };
+    const upd = () => { const p = root.querySelector('#ed-preview'); if (p) p.textContent = fmtHuman(edD.value, edT.value); };
     edD.onchange = upd; edT.onchange = upd; edD.oninput = upd; edT.oninput = upd;
   }
   root.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => {
