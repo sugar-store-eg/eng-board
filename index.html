@@ -365,6 +365,7 @@ const S = {
   notifOpen: false,
   slotEdit: null,
   extra: null,
+  extraNeed: false,
   studentId: null,
   rateSkill: 'speaking',
   rateSession: null,
@@ -1115,13 +1116,21 @@ function scheduleCard(g) {
         </div>
       </div>` : ''}`;
     }).join('')}
+    ${S.extraNeed ? `<div class="edit" id="extra-need">
+      <div style="font-weight:700;font-size:13.5px;margin-bottom:6px">الراوند 8 حصص</div>
+      <p class="note" style="margin:0 0 10px">السيشن الاستثنائي بيبدّل حصة مكانها. ألغي أو أجّل حصة الأول، وبعدها اضغط "+ سيشن استثنائي" تاني.</p>
+      <div class="row">
+        <button class="btn primary sm" data-act="need-postpone">أجّل حصة</button>
+        <button class="btn primary sm" data-act="need-cancel">الغِ حصة</button>
+        <button class="btn ghost sm" data-act="need-close">رجوع</button>
+      </div>
+    </div>` : ''}
     ${S.extra ? `<div class="edit">
       <div style="font-weight:700;font-size:13.5px;margin-bottom:6px">سيشن استثنائي</div>
       <label class="field" style="margin:0"><span>التاريخ</span><input class="input" type="date" id="ex-date" value="${esc(S.extra.date)}"></label>
       <label class="field" style="margin:0"><span>الوقت</span><input class="input" type="time" id="ex-time" value="${esc(S.extra.time)}"></label>
-      <label class="field" style="margin:8px 0 0"><span>بديل لسيشن؟ (اختياري)</span>
+      <label class="field" style="margin:8px 0 0"><span>بديل لأنهي سيشن؟</span>
         <select class="input" id="ex-replace">
-          <option value="">لأ — سيشن زيادة</option>
           ${roundSlots(S.groupId).filter(x => x.status === 'canceled' || x.postponed).map(x => `<option value="${x.id}">سيشن ${x.pos} — ${new Date(x.scheduled_at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', numberingSystem: 'latn' })}${x.status === 'canceled' ? ' (ملغية)' : ' (مؤجلة)'}</option>`).join('')}
         </select>
       </label>
@@ -1441,7 +1450,7 @@ function viewGroups() {
     <label class="field"><span>ميعاد الحصة</span><input class="input" id="g-time" type="time" value="${esc(f.time || '19:00')}"></label>
     <label class="field"><span>تاريخ أول سيشن</span><input class="input" id="g-first" type="date" value="${esc(f.first || '')}"></label>
     <label class="field"><span>إجمالي عدد الحصص اللي اتعملت في الراوند ده لحد النهاردة</span><input class="input" id="g-prior" type="number" inputmode="numeric" min="0" max="7" value="${f.prior ?? (f.first && f.first < isoLocal(new Date()) ? countPast(f.first, f.days) : 0)}"></label>
-    <p class="note" id="g-prior-prev" style="margin:-4px 0 4px;font-weight:700;color:var(--accent,inherit)">هيبقى سيشن ${Number(${f.prior ?? (f.first && f.first < isoLocal(new Date()) ? countPast(f.first, f.days) : 0)})+1} من 8</p>
+    <p class="note" id="g-prior-prev" style="margin:-4px 0 4px;font-weight:700;color:var(--accent,inherit)">هيبقى سيشن ${(Number(f.prior ?? (f.first && f.first < isoLocal(new Date()) ? countPast(f.first, f.days) : 0)) || 0) + 1} من 8</p>
     <p class="note" style="margin:-4px 0 10px">اكتب كل الحصص اللي خلصت فعلاً في الراوند ده من أول حصة (مش اللي قبل التسجيل بس). مثلاً لو خلصت 6 حصص اكتب 6 والجاية تبقى سيشن 7. لو لسه هيبدأ سيبها 0.</p>
     <div class="row">
       <button class="btn primary" data-act="${f.edit ? 'save-group-settings' : 'save-group'}">احفظ</button>
@@ -1675,7 +1684,29 @@ function bind() {
     render();
   });
   act('save-group-settings', saveGroupSettings);
+  act('need-close', () => { S.extraNeed = false; render(); });
+  act('need-postpone', () => {
+    S.extraNeed = false;
+    const x = nextSlot(S.groupId) || roundSlots(S.groupId).find(y => y.status === 'planned' && !y.session_id);
+    if (!x) { render(); return toast('مفيش حصة تتأجل'); }
+    const d = new Date(x.scheduled_at);
+    S.slotEdit = { id: x.id, date: isoLocal(d), time: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') };
+    render();
+    setTimeout(() => document.querySelector('.edit')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  });
+  act('need-cancel', () => {
+    S.extraNeed = false; render();
+    toast('دوس "إلغاء" جنب الحصة اللي هتتبدل');
+    const b = document.querySelector('[data-cancel]');
+    if (b) { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); document.querySelectorAll('[data-cancel]').forEach(e => { e.style.outline = '2px solid currentColor'; e.style.outlineOffset = '2px'; }); }
+  });
   act('new-extra', () => {
+    if (!roundSlots(S.groupId).some(x => x.status === 'canceled' || x.postponed)) {
+      S.extraNeed = true; render();
+      setTimeout(() => document.getElementById('extra-need')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+      return;
+    }
+    S.extraNeed = false;
     const t = new Date(); S.extra = { date: t.toISOString().slice(0, 10), time: groupTime(S.groups.find(g => g.id === S.groupId)) };
     render();
   });
@@ -1687,6 +1718,7 @@ function bind() {
     const gid = S.groupId, rn = roundInfo(gid).roundNo;
     const slots = roundSlots(gid);
     const repl = $('#ex-replace')?.value || null;
+    if (!repl) return toast('اختار الحصة اللي الاستثنائية هتبدلها');
     const orig = repl ? slots.find(x => x.id === repl) : null;
     const pos = orig ? orig.pos : Math.max(0, ...slots.map(x => x.pos)) + 1;
     const { data, error } = await sb.from('eng_schedule')
