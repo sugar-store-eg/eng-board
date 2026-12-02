@@ -206,6 +206,7 @@
   .slot .tag.ok{background:var(--green-soft);color:var(--green)}
   .slot .tag.nx{background:var(--teal);color:#fff}
   .slot .tag.ex{background:var(--gold-soft);color:#8A6520}
+  .slot .tag.off{background:var(--red-soft);color:var(--red)}
   .edit{background:var(--teal-50);border:1px solid #DDEBE6;border-radius:12px;padding:11px;margin:6px 0 10px}
   .sk-row{display:flex;align-items:center;gap:10px;margin:9px 0;font-size:13px;font-weight:600;color:var(--ink2)}
   .sk-row span{width:52px}
@@ -774,7 +775,7 @@ function scheduleCard(g) {
   return `<div class="card">
     <div class="row" style="justify-content:space-between;align-items:center">
       <h2>جدول الراوند</h2>
-      <span class="muted">${slots.filter(x => x.status === 'done').length} من ${slots.length} خلصوا</span>
+      <span class="muted">${slots.filter(x => x.status === 'done').length} من ${Math.max(ROUND_SESSIONS, slots.filter(x => !x.replaces && x.kind !== 'extra').length + slots.filter(x => x.kind === 'extra' && !x.replaces).length)} خلصوا</span>
     </div>
     <p class="sub">${esc(daysLabel(g))} · ${esc(fmtClock(groupTime(g)))}</p>
     ${slots.map(x => {
@@ -783,8 +784,12 @@ function scheduleCard(g) {
       const done = x.status === 'done';
       const date = d.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', numberingSystem: 'latn' });
       const ed = S.slotEdit && S.slotEdit.id === x.id;
-      const tag = done ? 'خلص' : (x.kind === 'extra' ? 'استثنائي' : (x.postponed ? 'مؤجل' : (isNext ? 'الجاي' : 'جاي')));
-      const tagCls = done ? 'ok' : (isNext ? 'nx' : (x.kind === 'extra' || x.postponed ? 'ex' : ''));
+      const rep = x.replaces ? (S.schedule || []).find(y => y.id === x.replaces) : null;
+      const tag = done ? 'خلص'
+        : (x.status === 'canceled' ? 'ملغية'
+        : (x.kind === 'extra' ? (rep ? 'بديل سيشن ' + rep.pos : 'استثنائي')
+        : (x.postponed ? 'مؤجل' : (isNext ? 'الجاي' : 'جاي'))));
+      const tagCls = done ? 'ok' : (x.status === 'canceled' ? 'off' : (isNext && x.status !== 'canceled' ? 'nx' : (x.kind === 'extra' || x.postponed ? 'ex' : '')));
       return `<div class="slot ${done ? 'done' : ''} ${isNext ? 'next' : ''}">
         <div class="pos">${x.pos}</div>
         <div style="flex:1;min-width:0">
@@ -792,7 +797,7 @@ function scheduleCard(g) {
           <div class="t">${fmtClock(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'))}</div>
         </div>
         <span class="tag ${tagCls}">${tag}</span>
-        ${done ? '' : `<button class="del-x" data-slot="${x.id}">تأجيل</button>`}
+        ${(done || x.status === 'canceled') ? '' : `<button class="del-x" data-slot="${x.id}">تأجيل</button><button class="del-x" data-cancel="${x.id}">إلغاء</button>`}
       </div>
       ${ed ? `<div class="edit">
         <label class="field" style="margin:0"><span>تاريخ جديد</span><input class="input" type="date" id="ed-date" value="${esc(S.slotEdit.date)}"></label>
@@ -807,6 +812,12 @@ function scheduleCard(g) {
       <div style="font-weight:700;font-size:13.5px;margin-bottom:6px">سيشن استثنائي</div>
       <label class="field" style="margin:0"><span>التاريخ</span><input class="input" type="date" id="ex-date" value="${esc(S.extra.date)}"></label>
       <label class="field" style="margin:0"><span>الوقت</span><input class="input" type="time" id="ex-time" value="${esc(S.extra.time)}"></label>
+      <label class="field" style="margin:8px 0 0"><span>بديل لسيشن؟ (اختياري)</span>
+        <select class="input" id="ex-replace">
+          <option value="">لأ — سيشن زيادة</option>
+          ${roundSlots(S.groupId).filter(x => x.status === 'canceled' || x.postponed).map(x => `<option value="${x.id}">سيشن ${x.pos} — ${new Date(x.scheduled_at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', numberingSystem: 'latn' })}${x.status === 'canceled' ? ' (ملغية)' : ' (مؤجلة)'}</option>`).join('')}
+        </select>
+      </label>
       <div class="row" style="margin-top:8px">
         <button class="btn primary sm" data-act="save-extra">ضيف</button>
         <button class="btn ghost sm" data-act="cancel-extra">إلغاء</button>
@@ -1033,6 +1044,12 @@ function bind() {
     setAtt(b.dataset.att, attStatus(S.session.id, b.dataset.att) === 'absent' ? 'present' : 'absent');
   });
   root.querySelectorAll('[data-rskill]').forEach(b => b.onclick = () => { S.rateSkill = b.dataset.rskill; render(); });
+  root.querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => {
+    const { data, error } = await sb.from('eng_schedule').update({ status: 'canceled' }).eq('id', b.dataset.cancel).select();
+    if (error) return toast('مش عارف ألغي: ' + error.message);
+    if (data && data[0]) S.schedule = S.schedule.map(y => y.id === data[0].id ? data[0] : y);
+    render(); toast('اتلغت — لسه في الجدول');
+  });
   root.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => {
     const x = (S.schedule || []).find(y => y.id === b.dataset.slot); if (!x) return;
     const d = new Date(x.scheduled_at);
@@ -1092,9 +1109,11 @@ function bind() {
     const at = new Date(date + 'T' + time + ':00');
     const gid = S.groupId, rn = roundInfo(gid).roundNo;
     const slots = roundSlots(gid);
-    const pos = Math.max(0, ...slots.map(x => x.pos)) + 1;
+    const repl = $('#ex-replace')?.value || null;
+    const orig = repl ? slots.find(x => x.id === repl) : null;
+    const pos = orig ? orig.pos : Math.max(0, ...slots.map(x => x.pos)) + 1;
     const { data, error } = await sb.from('eng_schedule')
-      .insert({ group_id: gid, round: rn, pos, scheduled_at: at.toISOString(), status: 'planned', kind: 'extra' }).select();
+      .insert({ group_id: gid, round: rn, pos, scheduled_at: at.toISOString(), status: 'planned', kind: 'extra', replaces: repl }).select();
     if (error) return toast('مش عارف أضيف: ' + error.message);
     S.schedule = [...S.schedule, ...(data || [])];
     S.extra = null; render(); toast('اتضاف سيشن استثنائي');
