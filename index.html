@@ -865,7 +865,7 @@ function roundCard(g) {
   if (!g) return '';
   const ri = roundInfo(g.id);
   const slot = nextSlot(g.id);
-  const nx = slot ? new Date(slot.scheduled_at) : nextSessionDate(g);
+  const nx = (S.session && S.session.group_id === g.id) ? new Date(S.session.started_at) : (slot ? new Date(slot.scheduled_at) : nextSessionDate(g));
   const nextDay = nx ? AR_DAYS[nx.getDay()] : '—';
   const nextDate = nx ? nx.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', numberingSystem: 'latn' }) : '';
   const nextTime = nx ? fmtClock(String(nx.getHours()).padStart(2, '0') + ':' + String(nx.getMinutes()).padStart(2, '0')) : '';
@@ -1624,6 +1624,8 @@ async function addStudents() {
 }
 
 async function delStudent(id) {
+  const st = (S.students || []).find(x => x.id === id);
+  if (!confirm(`تشيل ${st ? st.name : 'الطالب'} وكل حضوره وتقييماته؟`)) return;
   const { error } = await sb.from('eng_students').delete().eq('id', id);
   if (error) return toast('مش عارف أحذف: ' + error.message);
   S.students = S.students.filter(s => s.id !== id); render();
