@@ -193,6 +193,16 @@
   .rate{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;
     font-weight:700;font-size:14px;color:var(--ink2)}
   .rate.on{background:var(--teal);border-color:var(--teal);color:#fff;box-shadow:0 6px 14px rgba(15,92,78,.18)}
+  .mini-alert{display:inline-block;margin-inline-start:6px;background:var(--red-soft);color:var(--red);
+    border-radius:999px;padding:1px 8px;font-size:10.5px;font-weight:700}
+  .rv-head{font-size:12.5px;font-weight:800;margin:12px 0 4px}
+  .rv-head.ok{color:var(--green)}
+  .rv-head.no{color:var(--red)}
+  .rv-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+  .rv-row .nm{font-weight:600;font-size:13.5px}
+  .rv-row .m{font-size:11.5px;color:var(--ink2)}
+  .alert-line{margin-top:8px;background:var(--red-soft);border:1px solid #F3D6D2;color:var(--red);
+    border-radius:10px;padding:7px 10px;font-size:11.5px;font-weight:600;line-height:1.6}
   .nx-day{font-size:12px;font-weight:700;color:var(--teal);margin:12px 0 2px}
   .nx-row{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--line)}
   .nx-row:last-child{border-bottom:0}
@@ -583,7 +593,8 @@ function groupStudents(groupId = S.groupId) {
   return S.students.filter(s => s.group_id === groupId);
 }
 
-async function startSession() {
+async function startSession(groupId) {
+  if (typeof groupId === 'string') S.groupId = groupId;
   if (!S.groupId) return;
   S.busy = true; render();
   const { data, error } = await sb.from('eng_sessions')
@@ -699,13 +710,14 @@ function header() {
 }
 
 function nav() {
-  const items = [['session', 'الحصة'], ['groups', 'الجروبات'], ['history', 'التقارير'], ['settings', 'المهارات']];
+  const items = [['home', 'الرئيسية'], ['session', 'الحصة'], ['groups', 'الجروبات'], ['history', 'التقارير'], ['settings', 'المهارات']];
   return `<nav class="bottom"><div class="nav-in">
     ${items.map(([v, l]) => `<button data-nav="${v}" aria-current="${S.view === v || (v === 'session' && S.view === 'report')}">${l}</button>`).join('')}
   </div></nav>`;
 }
 
 function body() {
+  if (S.view === 'home') return viewHome();
   if (S.view === 'rate') return viewRate();
   if (S.view === 'student') return viewStudent();
   if (S.view === 'settings') return viewSettings();
@@ -769,8 +781,8 @@ function viewSession() {
   const running = !!S.session;
 
   if (!running) {
-    return `${nextCard()}
-    ${roundCard(g)}
+    return `${roundCard(g)}
+    ${roundReviewCard(g)}
     <div class="card">
       <h2>${esc(g?.name || '')}</h2>
       <p class="sub">${students.length} طالب · ${esc(daysLabel(g))} · ${esc(fmtClock(groupTime(g)))}</p>
@@ -778,7 +790,7 @@ function viewSession() {
     </div>
     ${groupPicker()}
     ${scheduleCard(g)}
-    <div class="card"><h2>الطلاب</h2>${students.length ? students.map(s => { const a = studentAtt(s.id); return `<div class="roster" data-stu="${s.id}" style="cursor:pointer"><div class="av">${esc((s.name||'؟').trim().charAt(0))}</div><div style="flex:1;min-width:0"><div class="nm">${esc(s.name)}</div>${a.total ? `<div class="att-line">حضور <b>${a.present}</b> · غياب <b class="${a.absent ? 'z' : ''}">${a.absent}</b></div>` : `<div class="att-line">لسه محصلش حصص في الراوند</div>`}</div></div>`; }).join('') : `<p class="sub">مفيش طلاب في الجروب ده.</p>`}</div>`;
+    <div class="card"><h2>الطلاب</h2>${students.length ? students.map(s => { const a = studentAtt(s.id); return `<div class="roster" data-stu="${s.id}" style="cursor:pointer"><div class="av">${esc((s.name||'؟').trim().charAt(0))}</div><div style="flex:1;min-width:0"><div class="nm">${esc(s.name)}</div>${a.total ? `<div class="att-line">حضور <b>${a.present}</b> · غياب <b class="${a.absent ? 'z' : ''}">${a.absent}</b>${a.streak >= 2 ? ` <span class="mini-alert">غاب ${a.streak} مرات ورا بعض</span>` : ''}</div>` : `<div class="att-line">لسه محصلش حصص في الراوند</div>`}</div></div>`; }).join('') : `<p class="sub">مفيش طلاب في الجروب ده.</p>`}</div>`;
   }
 
   const list = students.map(s => {
@@ -874,6 +886,30 @@ function nextCard() {
       <span class="muted">${list.length ? 'أقرب 4 أيام' : ''}</span>
     </div>
     ${list.length ? body : `<p class="sub" style="margin:6px 0 0">مفيش سيشنات في الأربع أيام الجاية.</p>`}
+  </div>`;
+}
+
+function roundReviewCard(g) {
+  const slots = roundSlots(g.id);
+  if (!slots.length) return '';
+  const doneCount = slots.filter(x => x.status === 'done').length;
+  if (doneCount < ROUND_SESSIONS) return '';
+  const stats = roundStats(g.id);
+  if (!stats.length) return '';
+  const ready = stats.filter(x => x.ready);
+  const repeat = stats.filter(x => !x.ready);
+  const row = (x) => `<div class="rv-row">
+    <div class="nm">${esc(x.st.name)}</div>
+    <div class="m">حضور ${x.a.present}/${x.a.total || ROUND_SESSIONS}${x.lvl.avg ? ' · مستوى ' + x.lvl.avg + '/5' : ''}</div>
+  </div>`;
+  return `<div class="card">
+    <h2>الراوند خلص</h2>
+    <p class="sub">${esc(g.name)} · ${doneCount} من ${ROUND_SESSIONS} سيشن</p>
+    <div class="rv-head ok">جاهز يتجدد (${ready.length})</div>
+    ${ready.map(row).join('') || '<p class="sub">مفيش حد جاهز لسه.</p>'}
+    <div class="rv-head no">محتاج إعادة (${repeat.length})</div>
+    ${repeat.map(row).join('') || '<p class="sub">مفيش حد محتاج إعادة.</p>'}
+    <p class="note" style="margin-top:10px">المعيار: حضور 75% على الأقل + مستوى 3 من 5 على الأقل.</p>
   </div>`;
 }
 
@@ -1033,6 +1069,59 @@ function viewStudent() {
     <button class="btn block" data-act="copy-report" style="margin-top:8px">انسخ التقرير</button>
     <button class="btn ghost block" data-nav="session" style="margin-top:8px">رجوع</button>
   </div>`;
+}
+
+function roundStats(groupId) {
+  const students = groupStudents(groupId);
+  return students.map(st => {
+    const a = studentAtt(st.id, groupId);
+    const lvl = studentLevel(st.id);
+    const rd = studentRound(st.id, groupId);
+    const rate = a.total ? a.present / a.total : 0;
+    const ready = a.total >= 4 && rate >= 0.75 && (lvl.avg === 0 || lvl.avg >= 3);
+    return { st, a, lvl, rd, rate, ready };
+  });
+}
+function absenceAlerts(groupId = S.groupId) {
+  return groupStudents(groupId).filter(st => studentAtt(st.id, groupId).streak >= 2);
+}
+
+function viewHome() {
+  const gs = S.groups || [];
+  const weekAgo = Date.now() - 7 * 864e5;
+  const doneWeek = (S.sessions || []).filter(x => x.ended_at && new Date(x.started_at).getTime() >= weekAgo).length;
+  const list = upcomingList(4);
+  const nearest = list[0];
+  const nearestGroup = nearest ? gs.find(g => g.id === nearest.group_id) : null;
+  const nearestWhen = nearest ? new Date(nearest.scheduled_at) : null;
+  return `${nextCard()}
+  ${nearest ? `<button class="btn primary block" data-start-group="${nearest.group_id}" style="margin-top:2px">ابدأ حصة — ${esc(nearestGroup?.name || '')} · ${esc(dayHeading(nearestWhen))} ${fmtClock(String(nearestWhen.getHours()).padStart(2, '0') + ':' + String(nearestWhen.getMinutes()).padStart(2, '0'))}</button>` : ''}
+  <div class="stats" style="margin:14px 0 6px">
+    <div class="stat"><b>${gs.length}</b><span>جروب</span></div>
+    <div class="stat"><b>${(S.students || []).length}</b><span>طالب</span></div>
+    <div class="stat"><b>${doneWeek}</b><span>سيشن الأسبوع</span></div>
+    <div class="stat"><b>${gs.reduce((n, g) => n + absenceAlerts(g.id).length, 0)}</b><span>تنبيه غياب</span></div>
+  </div>
+  ${gs.map(g => {
+    const ri = roundInfo(g.id);
+    const slot = nextSlot(g.id);
+    const d = slot ? new Date(slot.scheduled_at) : null;
+    const alerts = absenceAlerts(g.id);
+    const when = d ? esc(dayHeading(d)) + ' ' + d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', numberingSystem: 'latn' }) + ' — ' + fmtClock(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')) : 'مفيش';
+    return `<div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h2>${esc(g.name)}</h2>
+        <span class="pill">سيشن ${ri.pos} من ${ROUND_SESSIONS}</span>
+      </div>
+      <p class="sub">${esc(daysLabel(g))} · ${esc(fmtClock(groupTime(g)))} · ${groupStudents(g.id).length} طالب</p>
+      <div class="att-line" style="font-size:12.5px">الجاية: <b>${when}</b></div>
+      ${alerts.length ? `<div class="alert-line">⚠️ ${alerts.length} طالب غابوا سيشنين ورا بعض: ${alerts.map(a => esc(a.name)).join('، ')}</div>` : ''}
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary sm" data-start-group="${g.id}">ابدأ حصة</button>
+        <button class="btn ghost sm" data-goto-group="${g.id}">الجروب</button>
+      </div>
+    </div>`;
+  }).join('') || `<div class="card"><p class="sub">مفيش جروبات لسه. ضيف جروب من تاب الجروبات.</p></div>`}`;
 }
 
 function viewSettings() {
@@ -1197,6 +1286,12 @@ function bind() {
     const { error } = await sb.from('eng_skills').update({ active: false }).eq('id', b.dataset.delskill);
     if (error) return toast('مش عارف أشيلها: ' + error.message);
     await loadSkills(); render(); toast('اتشالت من القايمة');
+  });
+  root.querySelectorAll('[data-start-group]').forEach(b => b.onclick = () => { startSession(b.dataset.startGroup); });
+  root.querySelectorAll('[data-goto-group]').forEach(b => b.onclick = async () => {
+    S.groupId = b.dataset.gotoGroup; S.view = 'groups';
+    try { await loadAll(); } catch (e) {}
+    render();
   });
   root.querySelectorAll('[data-stu]').forEach(b => b.onclick = (e) => {
     if (e.target.closest('button')) return;
