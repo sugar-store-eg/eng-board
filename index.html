@@ -1440,8 +1440,9 @@ function viewGroups() {
     </div>
     <label class="field"><span>ميعاد الحصة</span><input class="input" id="g-time" type="time" value="${esc(f.time || '19:00')}"></label>
     <label class="field"><span>تاريخ أول سيشن</span><input class="input" id="g-first" type="date" value="${esc(f.first || '')}"></label>
-    <label class="field"><span>كام حصة اتعملت قبل ما نبدأ نسجّل؟ (في الراوند الحالي)</span><input class="input" id="g-prior" type="number" inputmode="numeric" min="0" max="7" value="${f.prior ?? (f.first && f.first < isoLocal(new Date()) ? countPast(f.first, f.days) : 0)}"></label>
-    <p class="note" style="margin:-4px 0 10px">لو الجروب بدأ قبل كده اكتب عدد الحصص اللي خلصت فعلاً، والعداد يكمل منها. لو لسه هيبدأ سيبها 0.</p>
+    <label class="field"><span>إجمالي عدد الحصص اللي اتعملت في الراوند ده لحد النهاردة</span><input class="input" id="g-prior" type="number" inputmode="numeric" min="0" max="7" value="${f.prior ?? (f.first && f.first < isoLocal(new Date()) ? countPast(f.first, f.days) : 0)}"></label>
+    <p class="note" id="g-prior-prev" style="margin:-4px 0 4px;font-weight:700;color:var(--accent,inherit)">هيبقى سيشن ${Number(${f.prior ?? (f.first && f.first < isoLocal(new Date()) ? countPast(f.first, f.days) : 0)})+1} من 8</p>
+    <p class="note" style="margin:-4px 0 10px">اكتب كل الحصص اللي خلصت فعلاً في الراوند ده من أول حصة (مش اللي قبل التسجيل بس). مثلاً لو خلصت 6 حصص اكتب 6 والجاية تبقى سيشن 7. لو لسه هيبدأ سيبها 0.</p>
     <div class="row">
       <button class="btn primary" data-act="${f.edit ? 'save-group-settings' : 'save-group'}">احفظ</button>
       <button class="btn ghost" data-act="cancel-group">إلغاء</button>
@@ -1551,14 +1552,15 @@ function bind() {
     render(); toast('اتلغت — لسه في الجدول');
   });
   const priorInp = root.querySelector('#g-prior');
-  if (priorInp) priorInp.oninput = () => { priorInp.dataset.touched = '1'; };
+  const priorPrev = () => { const pp = root.querySelector('#g-prior-prev'), pi = root.querySelector('#g-prior'); if (pp && pi) pp.textContent = 'هيبقى سيشن ' + (Math.max(0, Math.min(7, parseInt(pi.value, 10) || 0)) + 1) + ' من 8'; };
+  if (priorInp) priorInp.oninput = () => { priorInp.dataset.touched = '1'; priorPrev(); };
   const firstInp = root.querySelector('#g-first');
   if (firstInp) {
     firstInp.onchange = () => {
       const days = (S.groupForm?.days || []);
       const fixed = nearestAllowedDate(firstInp.value, days);
       const pr = root.querySelector('#g-prior');
-      if (pr && fixed && !pr.dataset.touched) pr.value = fixed < isoLocal(new Date()) ? countPast(fixed, days) : 0;
+      if (pr && fixed && !pr.dataset.touched) pr.value = fixed < isoLocal(new Date()) ? countPast(fixed, days) : 0; priorPrev();
       if (fixed && fixed !== firstInp.value) {
         firstInp.value = fixed;
         toast('التاريخ اتحرك لأقرب يوم من أيام الجروب');
