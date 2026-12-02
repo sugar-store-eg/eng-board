@@ -436,7 +436,7 @@ function viewReport() {
       <div class="stat"><b>${r.list[0]?.total ?? 0}</b><span>أعلى طالب</span></div>
       <div class="stat"><b>${r.list.length}</b><span>طلاب شاركوا</span></div>
     </div>
-    <div class="callout">المهارة الأضعف: ${esc(SKILL_LABEL[r.weakest.id])} (${r.weakest.sum} نقطة). خصص لها وقت أكتر الحصة الجاية.</div>
+    <div class="callout">المهارة الأضعف: ${esc(SKILL_LABEL[r.weakest.id])} (${r.weakest.sum} نقطة). خصّص لها وقت أكثر الحصة الجاية.</div>
     <table>
       <thead><tr><th>الطالب</th>${SKILLS.map(s => `<th>${s.label}</th>`).join('')}<th>الإجمالي</th></tr></thead>
       <tbody>${r.list.map(x => `<tr><td>${esc(x.name)}</td>${SKILLS.map(s => `<td>${x.skills[s.id] || 0}</td>`).join('')}<td><b>${x.total}</b></td></tr>`).join('')}</tbody>
