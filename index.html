@@ -1592,7 +1592,6 @@ async function saveGroup() {
   if (!days.length) return toast('اختار يوم واحد على الأقل');
   const time = $('#g-time').value || '19:00';
   const first = $('#g-first')?.value || null;
-  if (first && first < isoLocal(new Date())) return toast('تاريخ أول سيشن عدّى. اختار النهاردة أو بعده');
   const schedule = daysLabel({ days }) + ' الساعة ' + fmtClock(time);
   const { data, error } = await sb.from('eng_groups').insert({
     name, level: $('#g-level').value.trim() || null, schedule, days, session_time: time, first_session: first,
@@ -1610,8 +1609,6 @@ async function saveGroupSettings() {
   if (!days.length) return toast('اختار يوم واحد على الأقل');
   const time = $('#g-time')?.value || groupTime(g);
   const first = $('#g-first')?.value || null;
-  const hasDone = (S.sessions || []).some(x => x.group_id === g.id && x.ended_at);
-  if (first && !hasDone && first < isoLocal(new Date())) return toast('تاريخ أول سيشن عدّى. اختار النهاردة أو بعده');
   const { data, error } = await sb.from('eng_groups')
     .update({ days, session_time: time, first_session: first, schedule: daysLabel({ days }) + ' الساعة ' + fmtClock(time) })
     .eq('id', g.id).select().single();
