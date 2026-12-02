@@ -818,7 +818,7 @@ function viewGroups() {
     <p class="sub">${esc(g.level || 'بدون مستوى')} · ${groupStudents().length} طالب</p>
     <div class="days">${groupDays(g).map(n => `<span class="day">${AR_DAYS[n]}</span>`).join('')}<span class="day">${esc(fmtClock(groupTime(g)))}</span></div>
     <div style="margin-top:14px">
-    ${students.map(s => `<div class="roster">
+    ${students.map(s => `<div class="roster" data-stu="${s.id}" style="cursor:pointer">
       <div class="av">${esc((s.name||'؟').trim().charAt(0))}</div>
       <div class="nm">${esc(s.name)}</div>
       <button class="del-x" data-del-student="${s.id}" aria-label="إزالة ${esc(s.name)}">إزالة</button>
