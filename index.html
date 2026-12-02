@@ -990,7 +990,7 @@ function viewGroups() {
     <label class="field"><span>اسم الجروب</span><input class="input" id="g-name" value="${esc(f.name)}" placeholder="مجموعة السبت"></label>
     <label class="field"><span>المستوى</span><input class="input" id="g-level" value="${esc(f.level)}" placeholder="B1"></label>
     <div class="field"><span>أيام الحصص</span>
-      <div class="row">${AR_DAYS.map((d, i) => `<button class="pick-day" data-day="${i}" aria-pressed="${(f.days || []).includes(i)}">${d}</button>`).join('')}</div>
+      <div class="row">${WEEK_ORDER.map(i => `<button class="pick-day" data-day="${i}" aria-pressed="${(f.days || []).includes(i)}">${AR_DAYS[i]}</button>`).join('')}</div>
     </div>
     <label class="field"><span>ميعاد الحصة</span><input class="input" id="g-time" type="time" value="${esc(f.time || '19:00')}"></label>
     <label class="field"><span>تاريخ أول سيشن</span><input class="input" id="g-first" type="date" value="${esc(f.first || '')}"></label>
