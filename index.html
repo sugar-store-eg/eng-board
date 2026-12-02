@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f6b5f">
+<title>بورد الحصص</title>
+<style>
+  :root{
+    --ink:#1d2321; --ink2:#5d6a66; --line:#e3e6e1; --bg:#f6f5f1; --card:#fff;
+    --teal:#2f6b5f; --teal-soft:#e8f1ee; --gold:#b9892f; --red:#b4483c; --red-soft:#fbeceb;
+    --r:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:"SF Arabic","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+  input,textarea{font-family:inherit;font-size:16px}
+  .wrap{max-width:720px;margin:0 auto;padding:0 14px}
+
+  /* top */
+  header.top{position:sticky;top:0;z-index:20;background:rgba(246,245,241,.96);
+    backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .top-in{display:flex;align-items:center;gap:10px;padding:10px 0}
+  .brand{font-weight:700;font-size:15px;letter-spacing:.2px}
+  .brand small{display:block;font-weight:500;color:var(--ink2);font-size:11px}
+  .timer{margin-inline-start:auto;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px;
+    background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px}
+  .timer.live{background:var(--teal);color:#fff;border-color:var(--teal)}
+
+  /* cards */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:12px 0}
+  h2{font-size:17px;margin:0 0 4px}
+  p.sub{margin:0 0 10px;color:var(--ink2);font-size:13px;line-height:1.6}
+
+  /* skills */
+  .skills{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+  .skills::-webkit-scrollbar{display:none}
+  .skill{flex:0 0 auto;padding:9px 16px;border-radius:999px;border:1px solid var(--line);
+    background:#fff;font-size:14px;font-weight:600;color:var(--ink2);white-space:nowrap}
+  .skill[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+
+  /* students */
+  .st{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);
+    border-radius:14px;padding:10px 12px;margin:8px 0}
+  .st .nm{flex:1;min-width:0;font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .st .sc{font-weight:800;font-size:20px;min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
+  .st .sc.zero{color:#b9c1bd}
+  .tap{width:46px;height:44px;border-radius:12px;font-weight:800;font-size:17px;display:grid;place-items:center;
+    border:1px solid var(--line);background:#fbfbf9}
+  .tap.plus{background:var(--teal-soft);border-color:#cfe2dc;color:var(--teal)}
+  .tap.two{background:var(--teal);border-color:var(--teal);color:#fff}
+  .tap.minus{background:var(--red-soft);border-color:#f2d8d5;color:var(--red)}
+  .tap:active{transform:scale(.94)}
+  .flash{animation:fl .45s ease}
+  @keyframes fl{0%{background:#d9ece5}100%{background:#fff}}
+
+  /* leaderboard */
+  .lb-row{display:flex;align-items:center;gap:10px;margin:10px 0}
+  .lb-rank{width:20px;color:var(--ink2);font-size:13px;font-weight:700}
+  .lb-name{width:74px;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lb-bar{flex:1;height:12px;border-radius:999px;background:#eceeea;overflow:hidden}
+  .lb-bar i{display:block;height:100%;border-radius:999px;background:var(--teal)}
+  .lb-val{width:28px;text-align:left;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
+
+  /* buttons */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;
+    padding:0 18px;border-radius:12px;font-weight:700;font-size:15px;border:1px solid var(--line);background:#fff}
+  .btn.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+  .btn.danger{background:#fff;border-color:#f0d5d2;color:var(--red)}
+  .btn.ghost{background:#fff}
+  .btn.block{width:100%}
+  .btn:disabled{opacity:.45}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+
+  /* bottom nav */
+  nav.bottom{position:fixed;inset-inline:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);
+    padding-bottom:env(safe-area-inset-bottom)}
+  .nav-in{display:flex;max-width:720px;margin:0 auto}
+  .nav-in button{flex:1;padding:12px 0;font-size:13px;font-weight:700;color:var(--ink2)}
+  .nav-in button[aria-current="true"]{color:var(--teal)}
+
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center}
+  .stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+  .stat span{font-size:11px;color:var(--ink2)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}
+  th{color:var(--ink2);font-weight:600;font-size:12px}
+  .note{font-size:12.5px;color:var(--ink2);line-height:1.7}
+  .callout{background:var(--teal-soft);border:1px solid #cfe2dc;border-radius:12px;padding:10px 12px;
+    font-size:13px;color:#245a4f;line-height:1.7;margin:10px 0}
+  .field{display:block;margin:10px 0}
+  .field span{display:block;font-size:12.5px;color:var(--ink2);margin-bottom:6px}
+  .input{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+  .muted{color:var(--ink2);font-size:12px}
+  .center{text-align:center}
+  .toast{position:fixed;inset-inline:0;bottom:calc(72px + env(safe-area-inset-bottom));z-index:50;
+    display:flex;justify-content:center;pointer-events:none}
+  .toast div{background:#1d2321;color:#fff;font-size:13px;padding:9px 16px;border-radius:999px;opacity:.95}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--gold);display:inline-block;margin-inline-end:6px}
+  .dot.ok{background:#3f9d7f}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" class="toast hidden"><div id="toast-msg"></div></div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPABASE_URL = 'https://yomiwucdhbnkktafijpo.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_k7Z5ugAwF0YVybO9xYjkTQ_JnlfWLf2';
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "eng-board-auth" } });
+
+const SKILLS = [
+  { id: 'speaking', label: 'كلام' },
+  { id: 'listening', label: 'سمع' },
+  { id: 'grammar', label: 'قواعد' },
+  { id: 'words', label: 'كلمات' },
+];
+const SKILL_LABEL = Object.fromEntries(SKILLS.map(s => [s.id, s.label]));
+
+const S = {
+  view: 'loading',      // login | session | groups | history | report
+  user: null,
+  groups: [],
+  students: [],
+  groupId: null,
+  session: null,        // { id, group_id, started_at, ended_at }
+  taps: {},             // studentId -> {speaking:0,...}
+  skill: 'speaking',
+  leaderboard: false,
+  report: null,
+  busy: false,
+  saving: 0,
+  online: true,
+  groupForm: null,      // {name, level, schedule}
+  studentDraft: '',
+  editingGroup: null,
+};
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function toast(msg) {
+  const box = $('#toast'), m = $('#toast-msg');
+  m.textContent = msg; box.classList.remove('hidden');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => box.classList.add('hidden'), 2600);
+}
+
+function fmtTime(sec) {
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+function totalOf(p) { return SKILLS.reduce((n, s) => n + (p?.[s.id] || 0), 0); }
+function zeroTaps() { return { speaking: 0, listening: 0, grammar: 0, words: 0 }; }
+
+/* ---------------- data ---------------- */
+async function loadAll() {
+  const [{ data: groups, error: gErr }, { data: students, error: sErr }] = await Promise.all([
+    sb.from('eng_groups').select('*').order('created_at'),
+    sb.from('eng_students').select('*').order('created_at'),
+  ]);
+  if (gErr || sErr) throw new Error((gErr || sErr).message);
+  S.groups = groups || [];
+  S.students = students || [];
+  if (!S.groupId || !S.groups.some(g => g.id === S.groupId)) S.groupId = S.groups[0]?.id || null;
+
+  // resume an open session if one exists for the current group
+  const { data: open } = await sb.from('eng_sessions')
+    .select('*').is('ended_at', null).order('started_at', { ascending: false }).limit(1);
+  if (open && open[0]) {
+    S.session = open[0];
+    S.groupId = open[0].group_id;
+    const { data: taps } = await sb.from('eng_taps').select('*').eq('session_id', open[0].id);
+    S.taps = {};
+    (taps || []).forEach(t => {
+      const p = S.taps[t.student_id] || (S.taps[t.student_id] = zeroTaps());
+      p[t.skill] = (p[t.skill] || 0) + t.delta;
+    });
+  }
+}
+
+function groupStudents(groupId = S.groupId) {
+  return S.students.filter(s => s.group_id === groupId);
+}
+
+async function startSession() {
+  if (!S.groupId) return;
+  S.busy = true; render();
+  const { data, error } = await sb.from('eng_sessions')
+    .insert({ group_id: S.groupId, started_at: new Date().toISOString() }).select().single();
+  S.busy = false;
+  if (error) { toast('مش عارف أبدأ الحصة: ' + error.message); render(); return; }
+  S.session = data; S.taps = {}; S.view = 'session'; S.leaderboard = false;
+  render();
+}
+
+const queue = [];
+let flushing = false;
+async function flush() {
+  if (flushing) return;
+  flushing = true;
+  while (queue.length) {
+    const job = queue[0];
+    const { error } = await sb.from('eng_taps').insert(job);
+    if (error) {
+      S.online = false;
+      toast('النت قطع — النقطة محفوظة على الشاشة وهحاول تاني');
+      flushing = false; render();
+      setTimeout(flush, 4000);
+      return;
+    }
+    queue.shift(); S.online = true;
+  }
+  flushing = false;
+  render();
+}
+
+function tap(studentId, delta) {
+  if (!S.session) return;
+  const p = S.taps[studentId] || (S.taps[studentId] = zeroTaps());
+  p[S.skill] = (p[S.skill] || 0) + delta;
+  queue.push({ session_id: S.session.id, student_id: studentId, skill: S.skill, delta });
+  flush();
+  render();
+  const el = document.querySelector(`[data-st="${studentId}"]`);
+  if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+}
+
+async function endSession() {
+  if (!S.session) return;
+  S.busy = true; render();
+  const endedAt = new Date().toISOString();
+  const { error } = await sb.from('eng_sessions').update({ ended_at: endedAt }).eq('id', S.session.id);
+  S.busy = false;
+  if (error) { toast('مش عارف أقفل الحصة: ' + error.message); render(); return; }
+  const { data: taps } = await sb.from('eng_taps').select('*').eq('session_id', S.session.id);
+  S.report = buildReport({ ...S.session, ended_at: endedAt }, taps || []);
+  S.session = null; S.view = 'report';
+  render();
+}
+
+function buildReport(session, taps) {
+  const rows = {};
+  taps.forEach(t => {
+    const r = rows[t.student_id] || (rows[t.student_id] = { id: t.student_id, skills: zeroTaps(), total: 0 });
+    r.skills[t.skill] = (r.skills[t.skill] || 0) + t.delta;
+    r.total += t.delta;
+  });
+  const nameOf = id => S.students.find(s => s.id === id)?.name || '—';
+  const list = Object.values(rows)
+    .map(r => ({ ...r, name: nameOf(r.id) }))
+    .filter(r => r.total !== 0)
+    .sort((a, b) => b.total - a.total);
+  const total = list.reduce((n, r) => n + r.total, 0);
+  const perSkill = SKILLS.map(s => ({ ...s, sum: taps.filter(t => t.skill === s.id).reduce((n, t) => n + t.delta, 0) }));
+  const weakest = [...perSkill].sort((a, b) => a.sum - b.sum)[0];
+  const minutes = Math.max(1, Math.round((new Date(session.ended_at) - new Date(session.started_at)) / 60000));
+  return {
+    session, list, total, perSkill, weakest,
+    avg: list.length ? Math.round((total / list.length) * 10) / 10 : 0,
+    tapsCount: taps.length, minutes,
+    groupName: S.groups.find(g => g.id === session.group_id)?.name || '',
+  };
+}
+
+/* ---------------- render ---------------- */
+function render() {
+  const root = $('#root');
+  if (S.view === 'loading') { root.innerHTML = `<div class="wrap"><p class="note center" style="margin-top:40vh">لحظة…</p></div>`; return; }
+  if (S.view === 'login') { root.innerHTML = viewLogin(); bind(); return; }
+  root.innerHTML = header() + `<main class="wrap">${body()}</main>` + nav();
+  bind();
+}
+
+function header() {
+  const running = !!S.session;
+  const secs = running ? Math.floor((Date.now() - new Date(S.session.started_at)) / 1000) : 0;
+  const g = S.groups.find(x => x.id === S.groupId);
+  return `<header class="top"><div class="wrap top-in">
+    <div class="brand">بورد الحصص<small>${esc(g?.name || 'مفيش جروب')}</small></div>
+    ${running ? `<div class="timer live" id="timer">${fmtTime(secs)}</div>` : ''}
+    ${running ? `<button class="btn" data-act="end">أنهي</button>` : ''}
+  </div></header>`;
+}
+
+function nav() {
+  const items = [['session', 'الحصة'], ['groups', 'الجروبات'], ['history', 'التقارير']];
+  return `<nav class="bottom"><div class="nav-in">
+    ${items.map(([v, l]) => `<button data-nav="${v}" aria-current="${S.view === v || (v === 'session' && S.view === 'report')}">${l}</button>`).join('')}
+  </div></nav>`;
+}
+
+function body() {
+  if (S.view === 'groups') return viewGroups();
+  if (S.view === 'history') return viewHistory();
+  if (S.view === 'report') return viewReport();
+  return viewSession();
+}
+
+function viewLogin() {
+  return `<div class="wrap" style="padding-top:8vh">
+    <div class="card">
+      <h2>بورد الحصص</h2>
+      <p class="sub">سجّل دخول بحسابك عشان بيانات حصصك تتحفظ.</p>
+      <label class="field"><span>الإيميل</span><input class="input" id="email" type="email" dir="ltr" autocomplete="username"></label>
+      <label class="field"><span>كلمة السر</span><input class="input" id="pass" type="password" dir="ltr" autocomplete="current-password"></label>
+      <button class="btn primary block" data-act="login">دخول</button>
+      <p class="muted center" id="login-msg" style="margin-top:10px"></p>
+    </div>
+  </div>`;
+}
+
+function viewSession() {
+  if (!S.groups.length) {
+    return `<div class="card"><h2>ابدأ بجروب</h2><p class="sub">ضيف جروبك الأول وطلابه، وبعدها ابدأ الحصة.</p>
+      <button class="btn primary block" data-nav="groups">الجروبات</button></div>`;
+  }
+  const students = groupStudents();
+  const running = !!S.session;
+
+  if (!running) {
+    return `<div class="card">
+      <h2>${esc(S.groups.find(g => g.id === S.groupId)?.name || '')}</h2>
+      <p class="sub">${students.length} طالب · جاهز تبدأ؟</p>
+      <button class="btn primary block" data-act="start" ${S.busy ? 'disabled' : ''}>ابدأ الحصة</button>
+    </div>
+    ${groupPicker()}
+    <div class="card"><h2>الطلاب</h2>${students.length ? students.map(s => `<div class="st"><div class="nm">${esc(s.name)}</div></div>`).join('') : `<p class="sub">مفيش طلاب في الجروب ده.</p>`}</div>`;
+  }
+
+  const list = students.map(s => {
+    const p = S.taps[s.id] || zeroTaps();
+    return { ...s, p, total: totalOf(p) };
+  });
+
+  if (S.leaderboard) {
+    const sorted = [...list].sort((a, b) => b.total - a.total);
+    const max = Math.max(1, ...sorted.map(s => s.total));
+    return `<div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h2>الترتيب</h2>
+        <button class="btn" data-act="toggle-lb">رجوع للنقاط</button>
+      </div>
+      ${sorted.map((s, i) => `<div class="lb-row">
+        <div class="lb-rank">${i + 1}</div>
+        <div class="lb-name">${esc(s.name)}</div>
+        <div class="lb-bar"><i style="width:${Math.round((s.total / max) * 100)}%"></i></div>
+        <div class="lb-val">${s.total}</div>
+      </div>`).join('')}
+    </div>`;
+  }
+
+  return `<div class="skills">${SKILLS.map(s =>
+    `<button class="skill" data-skill="${s.id}" aria-pressed="${S.skill === s.id}">${s.label}</button>`).join('')}
+  </div>
+  <div class="card" style="padding:10px 12px">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <span class="muted"><span class="dot ${S.online ? 'ok' : ''}"></span>${S.online ? 'بيتحفظ' : 'بيحاول تاني'}</span>
+      <button class="btn" data-act="toggle-lb">شوف الترتيب</button>
+    </div>
+  </div>
+  ${list.map(s => `<div class="st" data-st="${s.id}">
+      <button class="tap minus" data-tap="${s.id}" data-d="-1">−1</button>
+      <div class="nm">${esc(s.name)}</div>
+      <div class="sc ${s.total ? '' : 'zero'}">${s.total}</div>
+      <button class="tap plus" data-tap="${s.id}" data-d="1">+1</button>
+      <button class="tap two" data-tap="${s.id}" data-d="2">+2</button>
+    </div>`).join('')}
+  ${list.length ? '' : `<div class="card"><p class="sub">مفيش طلاب في الجروب ده.</p></div>`}`;
+}
+
+function groupPicker() {
+  if (S.groups.length < 2) return '';
+  return `<div class="skills">${S.groups.map(g =>
+    `<button class="skill" data-group="${g.id}" aria-pressed="${S.groupId === g.id}">${esc(g.name)}</button>`).join('')}</div>`;
+}
+
+function viewGroups() {
+  const f = S.groupForm;
+  const g = S.groups.find(x => x.id === S.groupId);
+  const students = groupStudents();
+  return `<div class="card">
+    <h2>الجروبات</h2>
+    <p class="sub">اختار جروب تعدّل طلابه، أو ضيف جروب جديد.</p>
+    ${S.groups.map(x => `<div class="row" style="justify-content:space-between;align-items:center;margin:8px 0">
+      <button class="btn ${x.id === S.groupId ? 'primary' : 'ghost'}" data-group="${x.id}">${esc(x.name)}</button>
+      <span class="muted">${groupStudents(x.id).length} طالب</span>
+    </div>`).join('') || `<p class="sub">مفيش جروبات.</p>`}
+    <button class="btn block" data-act="new-group">+ جروب جديد</button>
+  </div>
+
+  ${f ? `<div class="card">
+    <h2>جروب جديد</h2>
+    <label class="field"><span>اسم الجروب</span><input class="input" id="g-name" value="${esc(f.name)}" placeholder="مجموعة السبت"></label>
+    <label class="field"><span>المستوى</span><input class="input" id="g-level" value="${esc(f.level)}" placeholder="B1"></label>
+    <label class="field"><span>الميعاد</span><input class="input" id="g-when" value="${esc(f.schedule)}" placeholder="السبت 6 م"></label>
+    <div class="row">
+      <button class="btn primary" data-act="save-group">احفظ</button>
+      <button class="btn ghost" data-act="cancel-group">إلغاء</button>
+    </div>
+  </div>` : ''}
+
+  ${g ? `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2>${esc(g.name)}</h2>
+      <button class="btn danger" data-act="del-group">احذف الجروب</button>
+    </div>
+    <p class="sub">${esc([g.level, g.schedule].filter(Boolean).join(' · ') || 'بدون تفاصيل')}</p>
+    ${students.map(s => `<div class="st">
+      <div class="nm">${esc(s.name)}</div>
+      <button class="tap minus" data-del-student="${s.id}" style="width:auto;padding:0 12px;font-size:13px">حذف</button>
+    </div>`).join('') || `<p class="sub">مفيش طلاب. ضيف أسماء من تحت.</p>`}
+    <label class="field"><span>أسماء طلاب جداد (اسم في كل سطر)</span>
+      <textarea class="input" id="st-names" rows="3" placeholder="سارة&#10;محمود">${esc(S.studentDraft)}</textarea>
+    </label>
+    <button class="btn primary block" data-act="add-students">ضيف الطلاب</button>
+  </div>` : ''}`;
+}
+
+function viewReport() {
+  const r = S.report;
+  if (!r) return `<div class="card"><p class="sub">مفيش تقرير.</p></div>`;
+  return `<div class="card">
+    <h2>تقرير الحصة</h2>
+    <p class="sub">${esc(r.groupName)} · ${r.minutes} دقيقة · ${r.tapsCount} تسجيل</p>
+    <div class="stats">
+      <div class="stat"><b>${r.total}</b><span>إجمالي النقاط</span></div>
+      <div class="stat"><b>${r.avg}</b><span>متوسط الطالب</span></div>
+      <div class="stat"><b>${r.list[0]?.total ?? 0}</b><span>أعلى طالب</span></div>
+      <div class="stat"><b>${r.list.length}</b><span>طلاب شاركوا</span></div>
+    </div>
+    <div class="callout">المهارة الأضعف: ${esc(SKILL_LABEL[r.weakest.id])} (${r.weakest.sum} نقطة). خصص لها وقت أكتر الحصة الجاية.</div>
+    <table>
+      <thead><tr><th>الطالب</th>${SKILLS.map(s => `<th>${s.label}</th>`).join('')}<th>الإجمالي</th></tr></thead>
+      <tbody>${r.list.map(x => `<tr><td>${esc(x.name)}</td>${SKILLS.map(s => `<td>${x.skills[s.id] || 0}</td>`).join('')}<td><b>${x.total}</b></td></tr>`).join('')}</tbody>
+    </table>
+    <button class="btn primary block" data-nav="session" style="margin-top:12px">تم</button>
+  </div>`;
+}
+
+async function viewHistoryData() {
+  const { data } = await sb.from('eng_sessions').select('*').not('ended_at', 'is', null)
+    .order('started_at', { ascending: false }).limit(30);
+  const sessions = data || [];
+  const ids = sessions.map(s => s.id);
+  let taps = [];
+  if (ids.length) {
+    const { data: t } = await sb.from('eng_taps').select('*').in('session_id', ids);
+    taps = t || [];
+  }
+  S.history = sessions.map(s => ({ ...s, total: taps.filter(t => t.session_id === s.id).reduce((n, t) => n + t.delta, 0) }));
+  render();
+}
+
+function viewHistory() {
+  const list = S.history || [];
+  return `<div class="card">
+    <h2>التقارير</h2>
+    <p class="sub">آخر ${list.length} حصة.</p>
+    ${list.map(s => `<div class="row" style="justify-content:space-between;align-items:center;margin:8px 0">
+      <div>
+        <div style="font-weight:600">${esc(S.groups.find(g => g.id === s.group_id)?.name || '—')}</div>
+        <div class="muted">${new Date(s.started_at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })} · ${Math.max(1, Math.round((new Date(s.ended_at) - new Date(s.started_at)) / 60000))} دقيقة</div>
+      </div>
+      <div style="font-weight:800">${s.total}</div>
+    </div>`).join('') || `<p class="sub">مفيش حصص محفوظة لسه.</p>`}
+  </div>`;
+}
+
+/* ---------------- events ---------------- */
+function bind() {
+  const root = $('#root');
+  root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => {
+    S.view = b.dataset.nav;
+    if (S.view === 'history') { render(); viewHistoryData(); return; }
+    render();
+  });
+  root.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => { S.skill = b.dataset.skill; render(); });
+  root.querySelectorAll('[data-tap]').forEach(b => b.onclick = () => tap(b.dataset.tap, Number(b.dataset.d)));
+  root.querySelectorAll('[data-group]').forEach(b => b.onclick = async () => {
+    if (S.session) return toast('فيه حصة شغالة — أنهيها الأول');
+    S.groupId = b.dataset.group; render();
+  });
+  const act = (name, fn) => { const el = root.querySelector(`[data-act="${name}"]`); if (el) el.onclick = fn; };
+  act('start', startSession);
+  act('end', endSession);
+  act('toggle-lb', () => { S.leaderboard = !S.leaderboard; render(); });
+  act('login', doLogin);
+  act('new-group', () => { S.groupForm = { name: '', level: '', schedule: '' }; render(); });
+  act('cancel-group', () => { S.groupForm = null; render(); });
+  act('save-group', saveGroup);
+  act('del-group', delGroup);
+  act('add-students', addStudents);
+  root.querySelectorAll('[data-del-student]').forEach(b => b.onclick = () => delStudent(b.dataset.delStudent));
+
+  const names = root.querySelector('#st-names');
+  if (names) names.oninput = e => { S.studentDraft = e.target.value; };
+}
+
+async function doLogin() {
+  const email = $('#email').value.trim(), pass = $('#pass').value;
+  const msg = $('#login-msg');
+  msg.textContent = 'بيدخل…';
+  const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+  if (error) { msg.textContent = 'الإيميل أو كلمة السر غلط'; return; }
+  await boot();
+}
+
+async function saveGroup() {
+  const name = $('#g-name').value.trim();
+  if (!name) return toast('اكتب اسم الجروب');
+  const { data, error } = await sb.from('eng_groups').insert({
+    name, level: $('#g-level').value.trim() || null, schedule: $('#g-when').value.trim() || null,
+  }).select().single();
+  if (error) return toast('مش عارف أحفظ: ' + error.message);
+  S.groups.push(data); S.groupId = data.id; S.groupForm = null; render();
+}
+
+async function delGroup() {
+  const g = S.groups.find(x => x.id === S.groupId);
+  if (!g) return;
+  if (!confirm(`تحذف ${g.name} وكل طلابه وحصصه؟`)) return;
+  const { error } = await sb.from('eng_groups').delete().eq('id', g.id);
+  if (error) return toast('مش عارف أحذف: ' + error.message);
+  S.groups = S.groups.filter(x => x.id !== g.id);
+  S.students = S.students.filter(s => s.group_id !== g.id);
+  S.groupId = S.groups[0]?.id || null;
+  render();
+}
+
+async function addStudents() {
+  const raw = $('#st-names').value.split('\n').map(x => x.trim()).filter(Boolean);
+  if (!raw.length) return toast('اكتب اسم واحد على الأقل');
+  const rows = raw.map(name => ({ group_id: S.groupId, name }));
+  const { data, error } = await sb.from('eng_students').insert(rows).select();
+  if (error) return toast('مش عارف أضيف: ' + error.message);
+  S.students.push(...data); S.studentDraft = ''; render();
+}
+
+async function delStudent(id) {
+  const { error } = await sb.from('eng_students').delete().eq('id', id);
+  if (error) return toast('مش عارف أحذف: ' + error.message);
+  S.students = S.students.filter(s => s.id !== id); render();
+}
+
+/* ---------------- boot ---------------- */
+async function boot() {
+  S.view = 'loading'; render();
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { S.view = 'login'; render(); return; }
+  S.user = session.user;
+  try { await loadAll(); } catch (e) { toast('مشكلة في التحميل: ' + e.message); }
+  S.view = S.session ? 'session' : 'session';
+  render();
+  setInterval(() => {
+    const t = $('#timer');
+    if (t && S.session) t.textContent = fmtTime(Math.floor((Date.now() - new Date(S.session.started_at)) / 1000));
+  }, 1000);
+}
+
+sb.auth.onAuthStateChange((evt) => { if (evt === 'SIGNED_OUT') { S.view = 'login'; render(); } });
+boot();
+</script>
+</body>
+</html>
