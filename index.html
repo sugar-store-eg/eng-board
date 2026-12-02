@@ -114,7 +114,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
 const SUPABASE_URL = 'https://yomiwucdhbnkktafijpo.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_k7Z5ugAwF0YVybO9xYjkTQ_JnlfWLf2';
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "eng-board-auth" } });
 
 const SKILLS = [
   { id: 'speaking', label: 'كلام' },
