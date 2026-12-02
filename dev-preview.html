@@ -568,7 +568,7 @@ function viewSession() {
       <button class="btn primary block" data-act="start" ${S.busy ? 'disabled' : ''}>ابدأ الحصة</button>
     </div>
     ${groupPicker()}
-    <div class="card"><h2>الطلاب</h2>${students.length ? students.map(s => { const a = studentAtt(s.id); return `<div class="roster"><div class="av">${esc((s.name||'؟').trim().charAt(0))}</div><div style="flex:1;min-width:0"><div class="nm">${esc(s.name)}</div><div class="att-line">حضور <b>${a.present}</b> · غياب <b class="${a.absent ? 'z' : ''}">${a.absent}</b></div></div></div>`; }).join('') : `<p class="sub">مفيش طلاب في الجروب ده.</p>`}</div>`;
+    <div class="card"><h2>الطلاب</h2>${students.length ? students.map(s => { const a = studentAtt(s.id); return `<div class="roster"><div class="av">${esc((s.name||'؟').trim().charAt(0))}</div><div style="flex:1;min-width:0"><div class="nm">${esc(s.name)}</div>${a.total ? `<div class="att-line">حضور <b>${a.present}</b> · غياب <b class="${a.absent ? 'z' : ''}">${a.absent}</b></div>` : `<div class="att-line">لسه محصلش حصص في الراوند</div>`}</div></div>`; }).join('') : `<p class="sub">مفيش طلاب في الجروب ده.</p>`}</div>`;
   }
 
   const list = students.map(s => {
