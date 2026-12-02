@@ -1451,7 +1451,7 @@ function viewGroups() {
     <label class="field"><span>تاريخ أول سيشن</span><input class="input" id="g-first" type="date" value="${esc(f.first || '')}"></label>
     <label class="field"><span>إجمالي عدد الحصص اللي اتعملت في الراوند ده لحد النهاردة</span><input class="input" id="g-prior" type="number" inputmode="numeric" min="0" max="7" value="${f.prior ?? (f.first && f.first < isoLocal(new Date()) ? countPast(f.first, f.days) : 0)}"></label>
     <p class="note" id="g-prior-prev" style="margin:-4px 0 4px;font-weight:700;color:var(--accent,inherit)">هيبقى سيشن ${(Number(f.prior ?? (f.first && f.first < isoLocal(new Date()) ? countPast(f.first, f.days) : 0)) || 0) + 1} من 8</p>
-    <p class="note" style="margin:-4px 0 10px">اكتب كل الحصص اللي خلصت فعلاً في الراوند ده من أول حصة (مش اللي قبل التسجيل بس). مثلاً لو خلصت 6 حصص اكتب 6 والجاية تبقى سيشن 7. لو لسه هيبدأ سيبها 0.</p>
+    <p class="note" style="margin:-4px 0 10px">اكتب عدد الحصص اللي خلصت فعلًا من أول الراوند. لو لسه هيبدأ سيبتها 0.</p>
     <div class="row">
       <button class="btn primary" data-act="${f.edit ? 'save-group-settings' : 'save-group'}">احفظ</button>
       <button class="btn ghost" data-act="cancel-group">إلغاء</button>
