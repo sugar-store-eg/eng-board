@@ -207,7 +207,16 @@
   .slot .tag.nx{background:var(--teal);color:#fff}
   .slot .tag.ex{background:var(--gold-soft);color:#8A6520}
   .slot .tag.off{background:var(--red-soft);color:var(--red)}
-  .edit{background:var(--teal-50);border:1px solid #DDEBE6;border-radius:12px;padding:11px;margin:6px 0 10px}
+  .edit{background:var(--teal-50);border:1px solid #DDEBE6;border-radius:12px;padding:12px;margin:6px 0 10px}
+  .edit-title{font-weight:700;font-size:13.5px;margin-bottom:8px;color:var(--teal)}
+  .edit-cmp{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .edit-cmp>div{flex:1;background:#fff;border:1px solid #DDEBE6;border-radius:10px;padding:7px 9px}
+  .edit-cmp span{display:block;font-size:10.5px;color:var(--ink3);font-weight:600}
+  .edit-cmp b{display:block;font-size:12.5px;font-weight:700;margin-top:2px}
+  .edit-cmp .arw{flex:0 0 auto;background:none;border:0;color:var(--ink3);font-size:15px}
+  .slot.canceled{background:var(--red-soft);border-color:#F3D6D2;border-inline-start:4px solid var(--red)}
+  .slot.canceled .d{text-decoration:line-through;color:var(--red)}
+  .slot.canceled .pos{background:#F7DAD6;color:var(--red)}
   .sk-row{display:flex;align-items:center;gap:10px;margin:9px 0;font-size:13px;font-weight:600;color:var(--ink2)}
   .sk-row span{width:52px}
   .sk-row b{width:26px;text-align:left;font-size:12.5px;color:var(--teal)}
@@ -805,7 +814,7 @@ function scheduleCard(g) {
         : (x.kind === 'extra' ? (rep ? 'بديل سيشن ' + rep.pos : 'استثنائي')
         : (x.postponed ? 'مؤجل' : (isNext ? 'الجاي' : 'جاي'))));
       const tagCls = done ? 'ok' : (x.status === 'canceled' ? 'off' : (isNext && x.status !== 'canceled' ? 'nx' : (x.kind === 'extra' || x.postponed ? 'ex' : '')));
-      return `<div class="slot ${done ? 'done' : ''} ${isNext ? 'next' : ''}">
+      return `<div class="slot ${done ? 'done' : ''} ${x.status === 'canceled' ? 'canceled' : ''} ${isNext && x.status !== 'canceled' ? 'next' : ''}">
         <div class="pos">${x.pos}</div>
         <div style="flex:1;min-width:0">
           <div class="d">${date}</div>
@@ -815,11 +824,17 @@ function scheduleCard(g) {
         ${(done || x.status === 'canceled') ? '' : `<button class="del-x" data-slot="${x.id}">تأجيل</button><button class="del-x" data-cancel="${x.id}">إلغاء</button>`}
       </div>
       ${ed ? `<div class="edit">
+        <div class="edit-title">تأجيل سيشن ${x.pos} — ${date}</div>
+        <div class="edit-cmp">
+          <div><span>الميعاد الحالي</span><b>${fmtClock(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'))}</b></div>
+          <div class="arw">←</div>
+          <div><span>الميعاد الجديد</span><b id="ed-preview">${esc(S.slotEdit.date)} · ${esc(S.slotEdit.time)}</b></div>
+        </div>
         <label class="field" style="margin:0"><span>تاريخ جديد</span><input class="input" type="date" id="ed-date" value="${esc(S.slotEdit.date)}"></label>
-        <label class="field" style="margin:0"><span>وقت جديد</span><input class="input" type="time" id="ed-time" value="${esc(S.slotEdit.time)}"></label>
-        <div class="row" style="margin-top:8px">
-          <button class="btn primary sm" data-act="save-slot">احفظ</button>
-          <button class="btn ghost sm" data-act="cancel-slot">إلغاء</button>
+        <label class="field" style="margin:8px 0 0"><span>وقت جديد</span><input class="input" type="time" id="ed-time" value="${esc(S.slotEdit.time)}"></label>
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary sm" data-act="save-slot">حفظ التأجيل</button>
+          <button class="btn ghost sm" data-act="cancel-slot">رجوع</button>
         </div>
       </div>` : ''}`;
     }).join('')}
@@ -1067,6 +1082,11 @@ function bind() {
     if (data && data[0]) S.schedule = S.schedule.map(y => y.id === data[0].id ? data[0] : y);
     render(); toast('اتلغت — لسه في الجدول');
   });
+  const edD = root.querySelector('#ed-date'), edT = root.querySelector('#ed-time');
+  if (edD && edT) {
+    const upd = () => { const p = root.querySelector('#ed-preview'); if (p) p.textContent = (edD.value || '—') + ' · ' + (edT.value || '—'); };
+    edD.onchange = upd; edT.onchange = upd; edD.oninput = upd; edT.oninput = upd;
+  }
   root.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => {
     const x = (S.schedule || []).find(y => y.id === b.dataset.slot); if (!x) return;
     const d = new Date(x.scheduled_at);
