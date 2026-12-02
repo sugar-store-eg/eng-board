@@ -1,5 +1,5 @@
 /* بورد الحصص — service worker */
-const CACHE='eng-board-v21';
+const CACHE='eng-board-v22';
 const ASSETS=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 
 self.addEventListener('install',e=>{

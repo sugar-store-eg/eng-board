@@ -348,6 +348,10 @@ function nextSessionDate(g) {
   return null;
 }
 
+function isoLocal(d) {
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
 function nearestAllowedDate(dateStr, days) {
   const list = (days && days.length) ? days : [6, 2];
   const [y, m, d] = String(dateStr).split('-').map(Number);
@@ -356,7 +360,7 @@ function nearestAllowedDate(dateStr, days) {
   if (list.includes(base.getDay())) return dateStr;
   for (let i = 1; i <= 7; i++) {
     const f = new Date(y, m - 1, d + i);
-    if (list.includes(f.getDay())) return f.toISOString().slice(0, 10);
+    if (list.includes(f.getDay())) return isoLocal(f);
   }
   return null;
 }
@@ -1124,7 +1128,7 @@ function bind() {
   root.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => {
     const x = (S.schedule || []).find(y => y.id === b.dataset.slot); if (!x) return;
     const d = new Date(x.scheduled_at);
-    S.slotEdit = { id: x.id, date: d.toISOString().slice(0, 10), time: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') };
+    S.slotEdit = { id: x.id, date: isoLocal(d), time: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') };
     render();
   });
   root.querySelectorAll('[data-delskill]').forEach(b => b.onclick = async (e) => {
@@ -1181,7 +1185,7 @@ function bind() {
     const g = S.groups.find(x => x.id === S.groupId);
     if (!g) return;
     const slots = roundSlots(g.id);
-    const first = g.first_session || (slots[0] ? new Date(slots[0].scheduled_at).toISOString().slice(0, 10) : '');
+    const first = g.first_session || (slots[0] ? isoLocal(new Date(slots[0].scheduled_at)) : '');
     S.groupForm = { edit: true, name: g.name, level: g.level || '', days: groupDays(g), time: groupTime(g), first };
     render();
   });
