@@ -1484,7 +1484,7 @@ async function boot() {
   if (!session) { S.view = 'login'; render(); return; }
   S.user = session.user;
   try { await loadAll(); } catch (e) { toast('مشكلة في التحميل: ' + e.message); }
-  S.view = 'session';
+  S.view = 'home';
   render();
   setInterval(() => {
     const t = $('#timer');
