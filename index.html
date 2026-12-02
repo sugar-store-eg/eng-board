@@ -250,6 +250,66 @@
   .rowlink .v{margin-inline-start:auto;font-weight:800;font-size:16px;color:var(--teal);
     background:var(--teal-50);border:1px solid #DDEBE6;border-radius:10px;padding:3px 10px}
 
+  /* dark theme */
+  html[data-theme="dark"]{
+    --bg:#0E1613; --card:#16211E; --line:#243330; --line2:#2E3F3B;
+    --ink:#E9F1EE; --ink2:#A6B6B0; --ink3:#7E8E88;
+    --teal:#1FA98B; --teal-700:#178C72; --teal-600:#25B798;
+    --teal-100:#15322B; --teal-50:#12241F;
+    --gold:#D9AE5F; --gold-soft:#2A2318;
+    --red:#F97066; --red-soft:#2A1A19;
+    --green:#4ADE80; --green-soft:#12281C;
+    --sh-sm:0 1px 2px rgba(0,0,0,.45); --sh:0 2px 10px rgba(0,0,0,.5);
+  }
+  html[data-theme="dark"] body{background:var(--bg);color:var(--ink)}
+  html[data-theme="dark"] header.top{background:rgba(14,22,19,.94)}
+  html[data-theme="dark"] nav.bottom{background:rgba(22,33,30,.96)}
+  html[data-theme="dark"] .btn,html[data-theme="dark"] .skill,html[data-theme="dark"] .input,
+  html[data-theme="dark"] .slot,html[data-theme="dark"] .st,html[data-theme="dark"] .roster,
+  html[data-theme="dark"] .rowlink,html[data-theme="dark"] .grow,html[data-theme="dark"] .rate,
+  html[data-theme="dark"] .del-x,html[data-theme="dark"] .timer,html[data-theme="dark"] .pick-day,
+  html[data-theme="dark"] .att-chip{background:var(--card);border-color:var(--line);color:var(--ink)}
+  html[data-theme="dark"] .btn.primary,html[data-theme="dark"] .rate.on,
+  html[data-theme="dark"] .skill[aria-pressed="true"],html[data-theme="dark"] .pick-day[aria-pressed="true"],
+  html[data-theme="dark"] .timer.live{background:var(--teal);border-color:var(--teal);color:#06110D}
+  html[data-theme="dark"] .btn.danger{color:var(--red);border-color:#3A2321}
+  html[data-theme="dark"] .round{background:linear-gradient(155deg,#12695A 0%,#0A3B33 100%)}
+  html[data-theme="dark"] .pwa-banner{background:var(--teal-50);border-color:var(--line)}
+  html[data-theme="dark"] .stat{background:var(--teal-50);border-color:var(--line)}
+  html[data-theme="dark"] .callout{background:var(--gold-soft);border-color:#3A3223;color:#E7C989}
+  html[data-theme="dark"] .sk-bar,html[data-theme="dark"] .lb-bar{background:#22302C}
+  html[data-theme="dark"] .toast div{background:#E9F1EE;color:#0E1613}
+  html[data-theme="dark"] .slot.done{background:#131C1A}
+  html[data-theme="dark"] .slot.next{background:var(--teal-50)}
+  html[data-theme="dark"] .slot.canceled{background:var(--red-soft)}
+  html[data-theme="dark"] .att-chip.absent{background:var(--red-soft);border-color:#3A2321}
+  html[data-theme="dark"] .alert-line{background:var(--red-soft);border-color:#3A2321}
+  html[data-theme="dark"] .mini-alert{background:var(--red-soft)}
+  html[data-theme="dark"] .edit{background:var(--teal-50);border-color:var(--line)}
+  html[data-theme="dark"] .edit-cmp>div{background:var(--card);border-color:var(--line)}
+
+  /* grid + toolbar */
+  .toolbar{display:flex;align-items:center;gap:8px;margin:10px 0 2px}
+  .toolbar .sp{flex:1}
+  .iconbtn{width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:var(--card);
+    display:grid;place-items:center;font-size:15px;box-shadow:var(--sh-sm);position:relative}
+  .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  @media(min-width:600px){ .grid2{grid-template-columns:repeat(3,1fr)} }
+  .gtile{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:11px;text-align:right;
+    box-shadow:var(--sh-sm);display:flex;flex-direction:column;gap:3px;min-height:74px}
+  .gtile .t{font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gtile .s{font-size:11px;color:var(--ink2);font-weight:500}
+  .gtile .v{font-size:17px;font-weight:800;color:var(--teal);margin-top:auto}
+  .badge{position:absolute;top:-5px;inset-inline-end:-5px;background:var(--red);color:#fff;font-size:10px;
+    font-weight:800;border-radius:999px;min-width:17px;height:17px;display:grid;place-items:center;padding:0 4px}
+  .notif-panel{position:fixed;inset:0;z-index:60;background:rgba(10,18,16,.45);display:flex;align-items:flex-start;justify-content:center;padding:64px 12px}
+  .notif-box{background:var(--card);border:1px solid var(--line);border-radius:16px;max-width:520px;width:100%;
+    max-height:70vh;overflow:auto;box-shadow:var(--sh)}
+  .notif-head{display:flex;align-items:center;justify-content:space-between;padding:13px 15px;border-bottom:1px solid var(--line);font-weight:700}
+  .notif-row{display:flex;gap:9px;padding:11px 15px;border-bottom:1px solid var(--line);font-size:12.5px;line-height:1.6;color:var(--ink)}
+  .notif-row:last-child{border-bottom:0}
+  .notif-row .ic{flex:0 0 auto}
+
   /* install (PWA) */
   .pwa-banner{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--teal-50);
     border-bottom:1px solid #DDEBE6;color:var(--teal);font-size:12.5px;font-weight:600;line-height:1.6}
@@ -295,6 +355,10 @@ const S = {
   tapRows: [],
   schedule: [],
   allSchedule: [],
+  theme: (localStorage.getItem('eng-theme') || 'light'),
+  grid: JSON.parse(localStorage.getItem('eng-grid') || '{"groups":false,"students":false,"reports":false}'),
+  stack: [],
+  notifOpen: false,
   slotEdit: null,
   extra: null,
   studentId: null,
@@ -693,13 +757,56 @@ function buildReport(session, taps) {
   };
 }
 
+/* ---------------- notifications ---------------- */
+function notifRead() { try { return JSON.parse(localStorage.getItem('eng-read-notifs') || '[]'); } catch (e) { return []; } }
+function notifMarkRead(ids) {
+  const all = [...new Set([...notifRead(), ...ids])].slice(-200);
+  localStorage.setItem('eng-read-notifs', JSON.stringify(all));
+}
+function notifications() {
+  const out = [];
+  const gname = (id) => (S.groups || []).find(g => g.id === id)?.name || '';
+  upcomingList(2).forEach(x => {
+    const d = new Date(x.scheduled_at);
+    const h = dayHeading(d);
+    if (h === 'النهاردة' || h === 'بكرة') {
+      out.push({ id: 'nx:' + x.id, ic: '🗓', text: `سيشن ${h} ${fmtClock(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'))} — ${gname(x.group_id)}` });
+    }
+  });
+  (S.groups || []).forEach(g => {
+    absenceAlerts(g.id).forEach(st => out.push({ id: 'abs:' + g.id + ':' + st.id, ic: '⚠️', text: `${st.name} غاب سيشنين ورا بعض — ${g.name}` }));
+    const ri = roundInfo(g.id);
+    if (ri.pos >= 7) out.push({ id: 'rnd:' + g.id + ':' + ri.roundNo, ic: '📅', text: `${g.name} قرّب يخلص الراوند (سيشن ${ri.pos} من ${ROUND_SESSIONS})` });
+    if (ri.pos >= 7) roundStats(g.id).filter(x => x.ready).forEach(x => out.push({ id: 'ready:' + g.id + ':' + x.st.id + ':' + ri.roundNo, ic: '✅', text: `${x.st.name} جاهز يتجدد — ${g.name}` }));
+    const last = (S.sessions || []).filter(x => x.group_id === g.id && x.ended_at)[0];
+    if (last) {
+      const rated = new Set((S.ratingRows || []).filter(r => r.session_id === last.id).map(r => r.student_id));
+      groupStudents(g.id).filter(st => !rated.has(st.id)).forEach(st => out.push({ id: 'rate:' + last.id + ':' + st.id, ic: '📝', text: `${st.name} لسه من غير تقييم بعد حصة ${g.name}` }));
+    }
+  });
+  const read = notifRead();
+  return out.filter(n => !read.includes(n.id));
+}
+
 /* ---------------- render ---------------- */
 function render() {
   const root = $('#root');
   if (S.view === 'loading') { root.innerHTML = `<div class="wrap"><p class="note center" style="margin-top:40vh">لحظة…</p></div>`; return; }
   if (S.view === 'login') { root.innerHTML = viewLogin(); bind(); return; }
-  root.innerHTML = header() + `<main class="wrap">${body()}</main>` + nav();
+  root.innerHTML = header() + `<main class="wrap">${body()}</main>` + nav() + notifPanel();
   bind();
+}
+
+function notifPanel() {
+  if (!S.notifOpen) return '';
+  const list = notifications();
+  return `<div class="notif-panel" data-act="close-notifs">
+    <div class="notif-box" onclick="event.stopPropagation()">
+      <div class="notif-head"><span>الإشعارات</span><button class="del-x" data-act="close-notifs">إغلاق</button></div>
+      ${list.length ? list.map(n => `<div class="notif-row"><span class="ic">${n.ic}</span><span>${esc(n.text)}</span></div>`).join('')
+        : `<div class="notif-row"><span>مفيش إشعارات جديدة.</span></div>`}
+    </div>
+  </div>`;
 }
 
 function header() {
@@ -707,12 +814,14 @@ function header() {
   const secs = running ? Math.floor((Date.now() - new Date(S.session.started_at)) / 1000) : 0;
   const g = S.groups.find(x => x.id === S.groupId);
   const ri = g ? roundInfo(g.id) : null;
+  const unread = notifications().length;
   return `<header class="top"><div class="wrap top-in">
+    ${(S.stack || []).length ? `<button class="iconbtn" data-act="back" aria-label="رجوع">‹</button>` : ''}
     <div class="brand">بورد الحصص<small>${esc(g?.name || 'مفيش جروب')}</small></div>
     <div class="hdr-right">
       ${running && ri ? `<span class="pill">سيشن ${ri.pos}/${ROUND_SESSIONS}</span>` : ''}
       ${running ? `<div class="timer live" id="timer">${fmtTime(secs)}</div>` : ''}
-      ${running ? `<button class="btn sm" data-act="end">أنهي</button>` : ''}
+      ${running ? `<button class="btn sm" data-act="end">أنهي</button>` : `<button class="iconbtn" data-act="notifs" aria-label="إشعارات">🔔${unread ? `<span class="badge">${unread}</span>` : ''}</button><button class="iconbtn" data-act="theme" aria-label="المظهر">${S.theme === 'dark' ? '☀️' : '🌙'}</button>`}
     </div>
   </div></header>`;
 }
@@ -1152,11 +1261,15 @@ function viewGroups() {
   const students = groupStudents();
   return `<div class="card">
     <h2>الجروبات</h2>
-    <p class="sub">اختار جروب تعدّل طلابه، أو ضيف جروب جديد.</p>
-    ${S.groups.map(x => `<button class="grow" data-group="${x.id}" aria-current="${x.id === S.groupId}">
+    <div class="toolbar"><span class="sub" style="margin:0">اختار جروب تعدّل طلابه، أو ضيف جروب جديد.</span><span class="sp"></span><button class="iconbtn" data-act="grid-groups" aria-label="تبديل العرض">${S.grid.groups ? '☰' : '▦'}</button></div>
+    <div class="${S.grid.groups ? 'grid2' : ''}">
+    ${S.groups.map(x => S.grid.groups ? `<button class="gtile" data-group="${x.id}" aria-current="${x.id === S.groupId}" style="${x.id === S.groupId ? 'border-color:var(--teal);background:var(--teal-50)' : ''}">
+      <span class="t">${esc(x.name)}</span><span class="s">${esc(daysLabel(x))}</span><span class="v">${groupStudents(x.id).length} طالب</span>
+    </button>` : `<button class="grow" data-group="${x.id}" aria-current="${x.id === S.groupId}">
       <span class="nm">${esc(x.name)}</span>
       <span class="m">${groupStudents(x.id).length} طالب · ${esc(daysLabel(x))}</span>
     </button>`).join('') || `<p class="sub">مفيش جروبات.</p>`}
+    </div>
     <button class="btn block" data-act="new-group" style="margin-top:10px">+ جروب جديد</button>
   </div>
 
@@ -1180,8 +1293,13 @@ function viewGroups() {
     <p class="sub">${esc(g.level || 'بدون مستوى')} · ${groupStudents().length} طالب</p>
     <div class="days">${groupDays(g).map(n => `<span class="day">${AR_DAYS[n]}</span>`).join('')}<span class="day">${esc(fmtClock(groupTime(g)))}</span></div>
     <button class="btn ghost block sm" data-act="edit-group" style="margin-top:10px">تعديل الأيام والميعاد وأول سيشن</button>
-    <div style="margin-top:14px">
-    ${students.map(s => `<div class="roster" data-stu="${s.id}" style="cursor:pointer">
+    <div class="toolbar" style="margin-top:12px"><span class="sub" style="margin:0">الطلاب</span><span class="sp"></span><button class="iconbtn" data-act="grid-students" aria-label="تبديل العرض">${S.grid.students ? '☰' : '▦'}</button></div>
+    <div class="${S.grid.students ? 'grid2' : ''}" style="margin-top:8px">
+    ${students.map(s => S.grid.students ? `<div class="gtile" data-stu="${s.id}" style="cursor:pointer;align-items:center;text-align:center;position:relative">
+      <div class="av" style="margin:2px auto">${esc((s.name||'؟').trim().charAt(0))}</div>
+      <div class="t" style="max-width:100%">${esc(s.name)}</div>
+      <button class="del-x" data-del-student="${s.id}" aria-label="إزالة ${esc(s.name)}">إزالة</button>
+    </div>` : `<div class="roster" data-stu="${s.id}" style="cursor:pointer">
       <div class="av">${esc((s.name||'؟').trim().charAt(0))}</div>
       <div class="nm">${esc(s.name)}</div>
       <button class="del-x" data-del-student="${s.id}" aria-label="إزالة ${esc(s.name)}">إزالة</button>
@@ -1234,14 +1352,20 @@ function viewHistory() {
   const list = S.history || [];
   return `<div class="card">
     <h2>التقارير</h2>
-    <p class="sub">آخر ${list.length} حصة.</p>
-    ${list.map(s => `<div class="rowlink">
+    <div class="toolbar"><span class="sub" style="margin:0">آخر ${list.length} حصة.</span><span class="sp"></span><button class="iconbtn" data-act="grid-reports" aria-label="تبديل العرض">${S.grid.reports ? '☰' : '▦'}</button></div>
+    <div class="${S.grid.reports ? 'grid2' : ''}">
+    ${list.map(s => S.grid.reports ? `<div class="gtile">
+      <span class="t">${esc(S.groups.find(g => g.id === s.group_id)?.name || '—')}</span>
+      <span class="s">${new Date(s.started_at).toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric', month: 'short', numberingSystem: 'latn' })}</span>
+      <span class="v num">${s.total} نقطة</span>
+    </div>` : `<div class="rowlink">
       <div>
         <div class="t">${esc(S.groups.find(g => g.id === s.group_id)?.name || '—')}</div>
         <div class="m">${new Date(s.started_at).toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric', month: 'short', numberingSystem: 'latn' })} · ${Math.max(1, Math.round((new Date(s.ended_at) - new Date(s.started_at)) / 60000))} دقيقة</div>
       </div>
       <div class="v num">${s.total}</div>
     </div>`).join('') || `<p class="sub">مفيش حصص محفوظة لسه.</p>`}
+    </div>
   </div>`;
 }
 
@@ -1249,9 +1373,10 @@ function viewHistory() {
 function bind() {
   const root = $('#root');
   root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => {
-    S.view = b.dataset.nav;
-    if (S.view === 'history') { render(); viewHistoryData(); return; }
-    render();
+    const v = b.dataset.nav;
+    if (v === S.view) return;
+    go(v);
+    if (v === 'history') viewHistoryData();
   });
   root.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => { S.skill = b.dataset.skill; render(); });
   root.querySelectorAll('[data-att]').forEach(b => b.onclick = () => {
@@ -1346,6 +1471,18 @@ function bind() {
       catch (e) { toast('مش عارف أبعته من المتصفح ده'); }
     }
   });
+  act('back', goBack);
+  act('grid-groups', () => setGrid('groups'));
+  act('grid-students', () => setGrid('students'));
+  act('grid-reports', () => setGrid('reports'));
+  act('theme', toggleTheme);
+  act('notifs', () => {
+    S.notifOpen = true;
+    const ids = notifications().map(n => n.id);
+    notifMarkRead(ids);
+    render();
+  });
+  act('close-notifs', () => { S.notifOpen = false; render(); });
   act('edit-group', () => {
     const g = S.groups.find(x => x.id === S.groupId);
     if (!g) return;
@@ -1489,7 +1626,35 @@ async function delStudent(id) {
 }
 
 /* ---------------- boot ---------------- */
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', S.theme === 'dark' ? 'dark' : 'light');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', S.theme === 'dark' ? '#0E1613' : '#0F5C4E');
+}
+function toggleTheme() {
+  S.theme = S.theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('eng-theme', S.theme);
+  applyTheme(); render();
+}
+function setGrid(key) {
+  S.grid[key] = !S.grid[key];
+  localStorage.setItem('eng-grid', JSON.stringify(S.grid));
+  render();
+}
+function go(v) {
+  if (S.view === v) return;
+  S.stack = (S.stack || []).filter(x => x !== v);
+  S.stack.push(S.view);
+  if (S.stack.length > 20) S.stack.shift();
+  S.view = v; render();
+}
+function goBack() {
+  S.view = (S.stack || []).pop() || 'home';
+  render();
+}
+
 async function boot() {
+  applyTheme();
   S.view = 'loading'; render();
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { S.view = 'login'; render(); return; }
