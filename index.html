@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2f6b5f">
+<meta name="theme-color" content="#0F5C4E">
 <title>بورد الحصص</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -12,114 +12,171 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="بورد الحصص">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
-    --ink:#1d2321; --ink2:#5d6a66; --line:#e3e6e1; --bg:#f6f5f1; --card:#fff;
-    --teal:#2f6b5f; --teal-soft:#e8f1ee; --gold:#b9892f; --red:#b4483c; --red-soft:#fbeceb;
+    --bg:#F6F5F2; --card:#fff;
+    --line:#E7E4DD; --line2:#DAD6CD;
+    --ink:#12211E; --ink2:#57675F; --ink3:#8B9993;
+    --teal:#0F5C4E; --teal-700:#0C4C40; --teal-600:#146B5A;
+    --teal-100:#E7F1EE; --teal-50:#F2F8F6;
+    --gold:#B8862F; --gold-soft:#FBF3E4;
+    --red:#B42318; --red-soft:#FDECEA;
+    --green:#067647; --green-soft:#E7F6EE;
+    --sh-sm:0 1px 2px rgba(16,24,40,.06);
+    --sh:0 1px 2px rgba(16,24,40,.05), 0 10px 24px rgba(16,24,40,.05);
     --r:16px;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
-    font-family:"SF Arabic","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
-  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
-  button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
-  input,textarea{font-family:inherit;font-size:16px}
-  .wrap{max-width:720px;margin:0 auto;padding:0 14px}
+  html{-webkit-text-size-adjust:100%}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"Cairo","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    font-weight:500; font-size:15px; line-height:1.65;
+    padding-bottom:calc(70px + env(safe-area-inset-bottom));
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3{font-weight:700;letter-spacing:-.2px;margin:0}
+  button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit;font-weight:600}
+  input,textarea,select{font-family:inherit;font-size:16px;font-weight:500}
+  .num,.sc,.timer,.stat b,.lb-val,.round .big{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+  .wrap{max-width:720px;margin:0 auto;padding:0 16px}
 
-  /* install (PWA) */
-  .pwa-install{position:fixed;left:14px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:45;
-    max-width:420px;margin:0 auto;padding:13px 16px;border-radius:16px;background:var(--teal);color:#fff;
-    font-size:15px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;gap:8px}
-  .pwa-install[hidden]{display:none}
-  .pwa-install:active{transform:scale(.98)}
-  .pwa-ios-hint{position:fixed;left:14px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:45;
-    max-width:420px;margin:0 auto;padding:12px 14px;border-radius:14px;background:#fff;border:1px solid var(--line);
-    color:var(--ink2);font-size:13px;line-height:1.6;box-shadow:0 8px 24px rgba(0,0,0,.10);text-align:center}
-
-  /* top */
-  header.top{position:sticky;top:0;z-index:20;background:rgba(246,245,241,.96);
-    backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-  .top-in{display:flex;align-items:center;gap:10px;padding:10px 0}
-  .brand{font-weight:700;font-size:15px;letter-spacing:.2px}
-  .brand small{display:block;font-weight:500;color:var(--ink2);font-size:11px}
-  .timer{margin-inline-start:auto;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px;
-    background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px}
-  .timer.live{background:var(--teal);color:#fff;border-color:var(--teal)}
+  /* header */
+  header.top{position:sticky;top:0;z-index:20;background:rgba(246,245,242,.92);
+    backdrop-filter:saturate(180%) blur(12px);-webkit-backdrop-filter:saturate(180%) blur(12px);
+    border-bottom:1px solid var(--line)}
+  .top-in{display:flex;align-items:center;gap:10px;padding:11px 0}
+  .brand{font-weight:800;font-size:16px;letter-spacing:-.2px;line-height:1.25}
+  .brand small{display:block;font-weight:500;color:var(--ink2);font-size:11.5px;margin-top:1px}
+  .hdr-right{margin-inline-start:auto;display:flex;align-items:center;gap:8px}
+  .pill{background:var(--teal-100);color:var(--teal);font-size:12px;font-weight:700;
+    padding:5px 10px;border-radius:999px;white-space:nowrap}
+  .pill.gold{background:var(--gold-soft);color:#8A6520}
+  .timer{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;
+    font-weight:700;font-size:14.5px;box-shadow:var(--sh-sm)}
+  .timer.live{background:var(--teal);border-color:var(--teal);color:#fff;box-shadow:0 6px 16px rgba(15,92,78,.25)}
 
   /* cards */
-  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:12px 0}
-  h2{font-size:17px;margin:0 0 4px}
-  p.sub{margin:0 0 10px;color:var(--ink2);font-size:13px;line-height:1.6}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0;box-shadow:var(--sh-sm)}
+  h2{font-size:17.5px;margin:0 0 2px}
+  p.sub{margin:2px 0 10px;color:var(--ink2);font-size:13px;font-weight:500;line-height:1.7}
 
-  /* skills */
-  .skills{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+  /* round summary */
+  .round{background:linear-gradient(155deg,#14685A 0%,#0B4A40 100%);color:#fff;border:0;
+    box-shadow:0 12px 28px rgba(11,74,64,.22)}
+  .round .top-row{display:flex;align-items:flex-start;gap:12px}
+  .round .k{font-size:11.5px;font-weight:600;color:rgba(255,255,255,.72);letter-spacing:.2px}
+  .round .big{font-size:27px;font-weight:800;line-height:1.15;margin-top:2px}
+  .round .big small{font-size:14px;font-weight:600;color:rgba(255,255,255,.72)}
+  .round .wk{font-size:13px;font-weight:600;color:rgba(255,255,255,.86);margin-top:2px}
+  .round .next{margin-inline-start:auto;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.16);
+    border-radius:12px;padding:8px 12px;text-align:center;min-width:118px}
+  .round .next b{display:block;font-size:13.5px;font-weight:700;white-space:nowrap}
+  .round .next span{display:block;font-size:12px;font-weight:600;color:rgba(255,255,255,.78);margin-top:1px}
+  .dots{display:flex;gap:5px;margin-top:14px}
+  .dots i{flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,.20)}
+  .dots i.on{background:#fff}
+  .dots i.now{background:#F0C879}
+  .round .foot{font-size:12px;font-weight:500;color:rgba(255,255,255,.70);margin-top:8px}
+
+  /* chips */
+  .skills{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
   .skills::-webkit-scrollbar{display:none}
-  .skill{flex:0 0 auto;padding:9px 16px;border-radius:999px;border:1px solid var(--line);
-    background:#fff;font-size:14px;font-weight:600;color:var(--ink2);white-space:nowrap}
-  .skill[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+  .skill{flex:0 0 auto;padding:9px 18px;border-radius:999px;border:1px solid var(--line);
+    background:#fff;font-size:14px;font-weight:600;color:var(--ink2);white-space:nowrap;box-shadow:var(--sh-sm)}
+  .skill[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff;box-shadow:0 6px 16px rgba(15,92,78,.22)}
 
   /* students */
-  .st{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);
-    border-radius:14px;padding:10px 12px;margin:8px 0}
-  .st .nm{flex:1;min-width:0;font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .st .sc{font-weight:800;font-size:20px;min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
-  .st .sc.zero{color:#b9c1bd}
-  .tap{width:46px;height:44px;border-radius:12px;font-weight:800;font-size:17px;display:grid;place-items:center;
-    border:1px solid var(--line);background:#fbfbf9}
-  .tap.plus{background:var(--teal-soft);border-color:#cfe2dc;color:var(--teal)}
+  .st{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);
+    border-radius:14px;padding:9px 11px;margin:8px 0;box-shadow:var(--sh-sm)}
+  .st .nm{flex:1;min-width:0;font-weight:600;font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .st .sc{font-weight:800;font-size:19px;min-width:36px;text-align:center;color:var(--teal)}
+  .st .sc.zero{color:var(--ink3)}
+  .tap{width:46px;height:44px;border-radius:12px;font-weight:800;font-size:15px;display:grid;place-items:center;
+    border:1px solid var(--line);background:#fff;transition:transform .08s ease}
+  .tap.plus{background:var(--teal-50);border-color:#CFE3DD;color:var(--teal)}
   .tap.two{background:var(--teal);border-color:var(--teal);color:#fff}
-  .tap.minus{background:var(--red-soft);border-color:#f2d8d5;color:var(--red)}
+  .tap.minus{background:var(--red-soft);border-color:#F3D6D2;color:var(--red)}
   .tap:active{transform:scale(.94)}
-  .flash{animation:fl .45s ease}
-  @keyframes fl{0%{background:#d9ece5}100%{background:#fff}}
+  .flash{animation:fl .5s ease}
+  @keyframes fl{0%{background:var(--teal-100);border-color:#B9D6CE}100%{background:var(--card)}}
 
   /* leaderboard */
-  .lb-row{display:flex;align-items:center;gap:10px;margin:10px 0}
-  .lb-rank{width:20px;color:var(--ink2);font-size:13px;font-weight:700}
-  .lb-name{width:74px;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .lb-bar{flex:1;height:12px;border-radius:999px;background:#eceeea;overflow:hidden}
+  .lb-row{display:flex;align-items:center;gap:10px;margin:11px 0}
+  .lb-rank{width:20px;color:var(--ink3);font-size:12.5px;font-weight:700}
+  .lb-name{width:78px;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lb-bar{flex:1;height:10px;border-radius:999px;background:#EFEDE7;overflow:hidden}
   .lb-bar i{display:block;height:100%;border-radius:999px;background:var(--teal)}
-  .lb-val{width:28px;text-align:left;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
+  .lb-val{width:30px;text-align:left;font-weight:800;font-size:14px}
 
   /* buttons */
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;
-    padding:0 18px;border-radius:12px;font-weight:700;font-size:15px;border:1px solid var(--line);background:#fff}
-  .btn.primary{background:var(--teal);border-color:var(--teal);color:#fff}
-  .btn.danger{background:#fff;border-color:#f0d5d2;color:var(--red)}
+    padding:0 18px;border-radius:12px;font-weight:700;font-size:15px;border:1px solid var(--line);
+    background:#fff;box-shadow:var(--sh-sm)}
+  .btn.primary{background:var(--teal);border-color:var(--teal);color:#fff;box-shadow:0 8px 18px rgba(15,92,78,.20)}
+  .btn.danger{background:#fff;border-color:#F0D5D2;color:var(--red)}
   .btn.ghost{background:#fff}
   .btn.block{width:100%}
+  .btn.sm{min-height:38px;font-size:13px;padding:0 12px;border-radius:10px}
   .btn:disabled{opacity:.45}
   .row{display:flex;gap:8px;flex-wrap:wrap}
 
   /* bottom nav */
-  nav.bottom{position:fixed;inset-inline:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);
-    padding-bottom:env(safe-area-inset-bottom)}
+  nav.bottom{position:fixed;inset-inline:0;bottom:0;z-index:30;background:rgba(255,255,255,.96);
+    backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
   .nav-in{display:flex;max-width:720px;margin:0 auto}
-  .nav-in button{flex:1;padding:12px 0;font-size:13px;font-weight:700;color:var(--ink2)}
-  .nav-in button[aria-current="true"]{color:var(--teal)}
+  .nav-in button{flex:1;padding:11px 0 12px;font-size:12.5px;font-weight:600;color:var(--ink3);position:relative}
+  .nav-in button[aria-current="true"]{color:var(--teal);font-weight:700}
+  .nav-in button[aria-current="true"]:before{content:"";position:absolute;top:0;inset-inline:28%;height:3px;
+    border-radius:0 0 3px 3px;background:var(--teal)}
 
-  /* stats */
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
-  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center}
-  .stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
-  .stat span{font-size:11px;color:var(--ink2)}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}
-  th{color:var(--ink2);font-weight:600;font-size:12px}
-  .note{font-size:12.5px;color:var(--ink2);line-height:1.7}
-  .callout{background:var(--teal-soft);border:1px solid #cfe2dc;border-radius:12px;padding:10px 12px;
-    font-size:13px;color:#245a4f;line-height:1.7;margin:10px 0}
-  .field{display:block;margin:10px 0}
-  .field span{display:block;font-size:12.5px;color:var(--ink2);margin-bottom:6px}
-  .input{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
-  .muted{color:var(--ink2);font-size:12px}
+  /* stats / tables */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+  .stat{background:var(--teal-50);border:1px solid #DDEBE6;border-radius:12px;padding:10px 6px;text-align:center}
+  .stat b{display:block;font-size:18px;font-weight:800;color:var(--teal)}
+  .stat span{font-size:11px;color:var(--ink2);font-weight:600}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+  th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:right}
+  th{color:var(--ink2);font-weight:600;font-size:11.5px}
+  td{font-weight:500}
+  .note{font-size:12.5px;color:var(--ink2);line-height:1.8}
+  .callout{background:var(--gold-soft);border:1px solid #F0E2C6;border-radius:12px;padding:11px 13px;
+    font-size:12.5px;color:#7A5A1C;line-height:1.75;margin:10px 0;font-weight:500}
+  .field{display:block;margin:12px 0}
+  .field span{display:block;font-size:12px;color:var(--ink2);font-weight:600;margin-bottom:6px}
+  .input{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;background:#fff;color:var(--ink)}
+  .input:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-100)}
+  .muted{color:var(--ink2);font-size:12px;font-weight:500}
   .center{text-align:center}
-  .toast{position:fixed;inset-inline:0;bottom:calc(72px + env(safe-area-inset-bottom));z-index:50;
-    display:flex;justify-content:center;pointer-events:none}
-  .toast div{background:#1d2321;color:#fff;font-size:13px;padding:9px 16px;border-radius:999px;opacity:.95}
-  .dot{width:8px;height:8px;border-radius:50%;background:var(--gold);display:inline-block;margin-inline-end:6px}
-  .dot.ok{background:#3f9d7f}
+  .toast{position:fixed;inset-inline:0;bottom:calc(78px + env(safe-area-inset-bottom));z-index:50;
+    display:flex;justify-content:center;pointer-events:none;padding:0 16px}
+  .toast div{background:#12211E;color:#fff;font-size:13px;font-weight:600;padding:10px 18px;border-radius:999px;
+    box-shadow:0 10px 24px rgba(16,24,40,.22)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--gold);display:inline-block;margin-inline-end:6px}
+  .dot.ok{background:var(--green)}
   .hidden{display:none!important}
+
+  /* group day chips */
+  .days{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .day{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--teal-50);
+    color:var(--teal);border:1px solid #DDEBE6}
+  .pick-day{font-size:13px;font-weight:600;padding:9px 14px;border-radius:999px;border:1px solid var(--line2);
+    background:#fff;color:var(--ink2)}
+  .pick-day[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+
+  /* install (PWA) */
+  .pwa-install{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:45;
+    max-width:420px;margin:0 auto;padding:13px 16px;border-radius:14px;background:var(--teal);color:#fff;
+    font-size:14.5px;font-weight:700;box-shadow:0 10px 26px rgba(15,92,78,.28);display:flex;align-items:center;justify-content:center;gap:8px}
+  .pwa-install[hidden]{display:none}
+  .pwa-install:active{transform:scale(.98)}
+  .pwa-ios-hint{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:45;
+    max-width:420px;margin:0 auto;padding:12px 14px;border-radius:14px;background:#fff;border:1px solid var(--line);
+    color:var(--ink2);font-size:12.5px;font-weight:500;line-height:1.7;box-shadow:var(--sh);text-align:center}
 </style>
 </head>
 <body>
@@ -141,23 +198,29 @@ const SKILLS = [
 ];
 const SKILL_LABEL = Object.fromEntries(SKILLS.map(s => [s.id, s.label]));
 
+const AR_DAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+const ROUND_SESSIONS = 8;   // الراوند = ٨ سيشن
+const PER_WEEK = 2;         // سيشنين في الأسبوع
+const ROUND_WEEKS = ROUND_SESSIONS / PER_WEEK; // ٤ أسابيع
+
 const S = {
-  view: 'loading',      // login | session | groups | history | report
+  view: 'loading',
   user: null,
   groups: [],
   students: [],
+  sessions: [],
   groupId: null,
-  session: null,        // { id, group_id, started_at, ended_at }
-  taps: {},             // studentId -> {speaking:0,...}
+  session: null,
+  taps: {},
   skill: 'speaking',
   leaderboard: false,
   report: null,
+  history: null,
   busy: false,
   saving: 0,
   online: true,
-  groupForm: null,      // {name, level, schedule}
+  groupForm: null,
   studentDraft: '',
-  editingGroup: null,
 };
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -177,6 +240,43 @@ function fmtTime(sec) {
 function totalOf(p) { return SKILLS.reduce((n, s) => n + (p?.[s.id] || 0), 0); }
 function zeroTaps() { return { speaking: 0, listening: 0, grammar: 0, words: 0 }; }
 
+/* ---------- schedule + round helpers ---------- */
+function groupDays(g) {
+  const d = Array.isArray(g?.days) ? g.days.filter(n => n >= 0 && n <= 6) : [];
+  return d.length ? [...new Set(d)].sort((a, b) => a - b) : [6, 2];
+}
+function groupTime(g) { return (g?.session_time || '19:00').slice(0, 5); }
+
+function fmtClock(hhmm) {
+  const [h, m] = String(hhmm || '19:00').split(':').map(Number);
+  const h12 = ((h + 11) % 12) + 1;
+  return h12 + ':' + String(m || 0).padStart(2, '0') + ' ' + (h < 12 ? 'ص' : 'م');
+}
+
+function nextSessionDate(g) {
+  const days = groupDays(g);
+  const [hh, mm] = groupTime(g).split(':').map(Number);
+  const now = new Date();
+  for (let i = 0; i <= 8; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, hh || 19, mm || 0, 0, 0);
+    if (days.includes(d.getDay()) && d.getTime() > now.getTime()) return d;
+  }
+  return null;
+}
+
+function daysLabel(g) {
+  const d = groupDays(g);
+  return d.map(n => AR_DAYS[n]).join(' و ');
+}
+
+function roundInfo(groupId) {
+  const done = (S.sessions || []).filter(s => s.group_id === groupId && s.ended_at).length;
+  const pos = (done % ROUND_SESSIONS) + 1;           // السيشن الحالية/الجاية
+  const roundNo = Math.floor(done / ROUND_SESSIONS) + 1;
+  const week = Math.min(ROUND_WEEKS, Math.ceil(pos / PER_WEEK));
+  return { doneInRound: done % ROUND_SESSIONS, pos, roundNo, week, total: done };
+}
+
 /* ---------------- data ---------------- */
 async function loadAll() {
   const [{ data: groups, error: gErr }, { data: students, error: sErr }] = await Promise.all([
@@ -188,7 +288,6 @@ async function loadAll() {
   S.students = students || [];
   if (!S.groupId || !S.groups.some(g => g.id === S.groupId)) S.groupId = S.groups[0]?.id || null;
 
-  // resume an open session if one exists for the current group
   const { data: open } = await sb.from('eng_sessions')
     .select('*').is('ended_at', null).order('started_at', { ascending: false }).limit(1);
   if (open && open[0]) {
@@ -200,6 +299,15 @@ async function loadAll() {
       const p = S.taps[t.student_id] || (S.taps[t.student_id] = zeroTaps());
       p[t.skill] = (p[t.skill] || 0) + t.delta;
     });
+  }
+
+  const gid = S.session?.group_id || S.groupId;
+  if (gid) {
+    const { data: ses } = await sb.from('eng_sessions')
+      .select('id,group_id,started_at,ended_at').eq('group_id', gid).order('started_at', { ascending: false }).limit(400);
+    S.sessions = ses || [];
+  } else {
+    S.sessions = [];
   }
 }
 
@@ -260,6 +368,7 @@ async function endSession() {
   const { data: taps } = await sb.from('eng_taps').select('*').eq('session_id', S.session.id);
   S.report = buildReport({ ...S.session, ended_at: endedAt }, taps || []);
   S.session = null; S.view = 'report';
+  try { await loadAll(); } catch (e) {}
   render();
 }
 
@@ -300,10 +409,14 @@ function header() {
   const running = !!S.session;
   const secs = running ? Math.floor((Date.now() - new Date(S.session.started_at)) / 1000) : 0;
   const g = S.groups.find(x => x.id === S.groupId);
+  const ri = g ? roundInfo(g.id) : null;
   return `<header class="top"><div class="wrap top-in">
     <div class="brand">بورد الحصص<small>${esc(g?.name || 'مفيش جروب')}</small></div>
-    ${running ? `<div class="timer live" id="timer">${fmtTime(secs)}</div>` : ''}
-    ${running ? `<button class="btn" data-act="end">أنهي</button>` : ''}
+    <div class="hdr-right">
+      ${running && ri ? `<span class="pill">سيشن ${ri.pos}/${ROUND_SESSIONS}</span>` : ''}
+      ${running ? `<div class="timer live" id="timer">${fmtTime(secs)}</div>` : ''}
+      ${running ? `<button class="btn sm" data-act="end">أنهي</button>` : ''}
+    </div>
   </div></header>`;
 }
 
@@ -334,18 +447,50 @@ function viewLogin() {
   </div>`;
 }
 
+function roundCard(g) {
+  if (!g) return '';
+  const ri = roundInfo(g.id);
+  const nx = nextSessionDate(g);
+  const nextDay = nx ? AR_DAYS[nx.getDay()] : '—';
+  const nextDate = nx ? nx.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }) : '';
+  const nextTime = nx ? fmtClock(groupTime(g)) : '';
+  const isNow = !!S.session;
+  const dots = Array.from({ length: ROUND_SESSIONS }, (_, i) => {
+    const n = i + 1;
+    const cls = n <= ri.doneInRound ? 'on' : (n === ri.pos ? 'now' : '');
+    return `<i class="${cls}"></i>`;
+  }).join('');
+  return `<div class="card round">
+    <div class="top-row">
+      <div>
+        <div class="k">${isNow ? 'الحصة الحالية' : 'الحصة الجاية'} · راوند ${ri.roundNo}</div>
+        <div class="big">سيشن ${ri.pos} <small>من ${ROUND_SESSIONS}</small></div>
+        <div class="wk">الأسبوع ${ri.week} من ${ROUND_WEEKS}</div>
+      </div>
+      <div class="next">
+        <b>${esc(nextDay)} ${esc(nextDate)}</b>
+        <span>${esc(nextTime)}</span>
+      </div>
+    </div>
+    <div class="dots">${dots}</div>
+    <div class="foot">${ri.doneInRound ? `خلصت ${ri.doneInRound} من ${ROUND_SESSIONS} سيشن في الراوند ده` : `أول سيشن في الراوند — ${daysLabel(g)} الساعة ${fmtClock(groupTime(g))}`}</div>
+  </div>`;
+}
+
 function viewSession() {
   if (!S.groups.length) {
     return `<div class="card"><h2>ابدأ بجروب</h2><p class="sub">ضيف جروبك الأول وطلابه، وبعدها ابدأ الحصة.</p>
       <button class="btn primary block" data-nav="groups">الجروبات</button></div>`;
   }
+  const g = S.groups.find(x => x.id === S.groupId);
   const students = groupStudents();
   const running = !!S.session;
 
   if (!running) {
-    return `<div class="card">
-      <h2>${esc(S.groups.find(g => g.id === S.groupId)?.name || '')}</h2>
-      <p class="sub">${students.length} طالب · جاهز تبدأ؟</p>
+    return `${roundCard(g)}
+    <div class="card">
+      <h2>${esc(g?.name || '')}</h2>
+      <p class="sub">${students.length} طالب · ${esc(daysLabel(g))} · ${esc(fmtClock(groupTime(g)))}</p>
       <button class="btn primary block" data-act="start" ${S.busy ? 'disabled' : ''}>ابدأ الحصة</button>
     </div>
     ${groupPicker()}
@@ -360,10 +505,10 @@ function viewSession() {
   if (S.leaderboard) {
     const sorted = [...list].sort((a, b) => b.total - a.total);
     const max = Math.max(1, ...sorted.map(s => s.total));
-    return `<div class="card">
+    return `${roundCard(g)}<div class="card">
       <div class="row" style="justify-content:space-between;align-items:center">
         <h2>الترتيب</h2>
-        <button class="btn" data-act="toggle-lb">رجوع للنقاط</button>
+        <button class="btn sm" data-act="toggle-lb">رجوع للنقاط</button>
       </div>
       ${sorted.map((s, i) => `<div class="lb-row">
         <div class="lb-rank">${i + 1}</div>
@@ -377,11 +522,9 @@ function viewSession() {
   return `<div class="skills">${SKILLS.map(s =>
     `<button class="skill" data-skill="${s.id}" aria-pressed="${S.skill === s.id}">${s.label}</button>`).join('')}
   </div>
-  <div class="card" style="padding:10px 12px">
-    <div class="row" style="justify-content:space-between;align-items:center">
-      <span class="muted"><span class="dot ${S.online ? 'ok' : ''}"></span>${S.online ? 'بيتحفظ' : 'بيحاول تاني'}</span>
-      <button class="btn" data-act="toggle-lb">شوف الترتيب</button>
-    </div>
+  <div class="card" style="padding:11px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+    <span class="muted"><span class="dot ${S.online ? 'ok' : ''}"></span>${S.online ? 'بيتحفظ أول بأول' : 'بيحاول تاني…'}</span>
+    <button class="btn sm" data-act="toggle-lb">شوف الترتيب</button>
   </div>
   ${list.map(s => `<div class="st" data-st="${s.id}">
       <button class="tap minus" data-tap="${s.id}" data-d="-1">−1</button>
@@ -410,14 +553,17 @@ function viewGroups() {
       <button class="btn ${x.id === S.groupId ? 'primary' : 'ghost'}" data-group="${x.id}">${esc(x.name)}</button>
       <span class="muted">${groupStudents(x.id).length} طالب</span>
     </div>`).join('') || `<p class="sub">مفيش جروبات.</p>`}
-    <button class="btn block" data-act="new-group">+ جروب جديد</button>
+    <button class="btn block" data-act="new-group" style="margin-top:10px">+ جروب جديد</button>
   </div>
 
   ${f ? `<div class="card">
     <h2>جروب جديد</h2>
     <label class="field"><span>اسم الجروب</span><input class="input" id="g-name" value="${esc(f.name)}" placeholder="مجموعة السبت"></label>
     <label class="field"><span>المستوى</span><input class="input" id="g-level" value="${esc(f.level)}" placeholder="B1"></label>
-    <label class="field"><span>الميعاد</span><input class="input" id="g-when" value="${esc(f.schedule)}" placeholder="السبت 6 م"></label>
+    <div class="field"><span>أيام الحصص</span>
+      <div class="row">${AR_DAYS.map((d, i) => `<button class="pick-day" data-day="${i}" aria-pressed="${(f.days || []).includes(i)}">${d}</button>`).join('')}</div>
+    </div>
+    <label class="field"><span>ميعاد الحصة</span><input class="input" id="g-time" type="time" value="${esc(f.time || '19:00')}"></label>
     <div class="row">
       <button class="btn primary" data-act="save-group">احفظ</button>
       <button class="btn ghost" data-act="cancel-group">إلغاء</button>
@@ -427,13 +573,16 @@ function viewGroups() {
   ${g ? `<div class="card">
     <div class="row" style="justify-content:space-between;align-items:center">
       <h2>${esc(g.name)}</h2>
-      <button class="btn danger" data-act="del-group">احذف الجروب</button>
+      <button class="btn danger sm" data-act="del-group">احذف الجروب</button>
     </div>
-    <p class="sub">${esc([g.level, g.schedule].filter(Boolean).join(' · ') || 'بدون تفاصيل')}</p>
+    <p class="sub">${esc(g.level || 'بدون مستوى')} · ${groupStudents().length} طالب</p>
+    <div class="days">${groupDays(g).map(n => `<span class="day">${AR_DAYS[n]}</span>`).join('')}<span class="day">${esc(fmtClock(groupTime(g)))}</span></div>
+    <div style="margin-top:14px">
     ${students.map(s => `<div class="st">
       <div class="nm">${esc(s.name)}</div>
-      <button class="tap minus" data-del-student="${s.id}" style="width:auto;padding:0 12px;font-size:13px">حذف</button>
+      <button class="tap minus" data-del-student="${s.id}" style="width:auto;padding:0 12px;font-size:12.5px">حذف</button>
     </div>`).join('') || `<p class="sub">مفيش طلاب. ضيف أسماء من تحت.</p>`}
+    </div>
     <label class="field"><span>أسماء طلاب جداد (اسم في كل سطر)</span>
       <textarea class="input" id="st-names" rows="3" placeholder="سارة&#10;محمود">${esc(S.studentDraft)}</textarea>
     </label>
@@ -481,12 +630,12 @@ function viewHistory() {
   return `<div class="card">
     <h2>التقارير</h2>
     <p class="sub">آخر ${list.length} حصة.</p>
-    ${list.map(s => `<div class="row" style="justify-content:space-between;align-items:center;margin:8px 0">
+    ${list.map(s => `<div class="row" style="justify-content:space-between;align-items:center;margin:10px 0">
       <div>
-        <div style="font-weight:600">${esc(S.groups.find(g => g.id === s.group_id)?.name || '—')}</div>
-        <div class="muted">${new Date(s.started_at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })} · ${Math.max(1, Math.round((new Date(s.ended_at) - new Date(s.started_at)) / 60000))} دقيقة</div>
+        <div style="font-weight:700;font-size:14.5px">${esc(S.groups.find(g => g.id === s.group_id)?.name || '—')}</div>
+        <div class="muted">${new Date(s.started_at).toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric', month: 'short' })} · ${Math.max(1, Math.round((new Date(s.ended_at) - new Date(s.started_at)) / 60000))} دقيقة</div>
       </div>
-      <div style="font-weight:800">${s.total}</div>
+      <div style="font-weight:800;font-size:16px;color:var(--teal)" class="num">${s.total}</div>
     </div>`).join('') || `<p class="sub">مفيش حصص محفوظة لسه.</p>`}
   </div>`;
 }
@@ -503,14 +652,24 @@ function bind() {
   root.querySelectorAll('[data-tap]').forEach(b => b.onclick = () => tap(b.dataset.tap, Number(b.dataset.d)));
   root.querySelectorAll('[data-group]').forEach(b => b.onclick = async () => {
     if (S.session) return toast('فيه حصة شغالة — أنهيها الأول');
-    S.groupId = b.dataset.group; render();
+    S.groupId = b.dataset.group;
+    try { await loadAll(); } catch (e) {}
+    render();
+  });
+  root.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {
+    if (!S.groupForm) return;
+    const n = Number(b.dataset.day);
+    const days = new Set(S.groupForm.days || []);
+    days.has(n) ? days.delete(n) : days.add(n);
+    S.groupForm.days = [...days].sort((a, c) => a - c);
+    render();
   });
   const act = (name, fn) => { const el = root.querySelector(`[data-act="${name}"]`); if (el) el.onclick = fn; };
   act('start', startSession);
   act('end', endSession);
   act('toggle-lb', () => { S.leaderboard = !S.leaderboard; render(); });
   act('login', doLogin);
-  act('new-group', () => { S.groupForm = { name: '', level: '', schedule: '' }; render(); });
+  act('new-group', () => { S.groupForm = { name: '', level: '', days: [6, 2], time: '19:00' }; render(); });
   act('cancel-group', () => { S.groupForm = null; render(); });
   act('save-group', saveGroup);
   act('del-group', delGroup);
@@ -519,6 +678,8 @@ function bind() {
 
   const names = root.querySelector('#st-names');
   if (names) names.oninput = e => { S.studentDraft = e.target.value; };
+  const gTime = root.querySelector('#g-time');
+  if (gTime) gTime.onchange = e => { if (S.groupForm) S.groupForm.time = e.target.value; };
 }
 
 async function doLogin() {
@@ -533,8 +694,12 @@ async function doLogin() {
 async function saveGroup() {
   const name = $('#g-name').value.trim();
   if (!name) return toast('اكتب اسم الجروب');
+  const days = (S.groupForm?.days || []).slice();
+  if (!days.length) return toast('اختار يوم واحد على الأقل');
+  const time = $('#g-time').value || '19:00';
+  const schedule = daysLabel({ days }) + ' الساعة ' + fmtClock(time);
   const { data, error } = await sb.from('eng_groups').insert({
-    name, level: $('#g-level').value.trim() || null, schedule: $('#g-when').value.trim() || null,
+    name, level: $('#g-level').value.trim() || null, schedule, days, session_time: time,
   }).select().single();
   if (error) return toast('مش عارف أحفظ: ' + error.message);
   S.groups.push(data); S.groupId = data.id; S.groupForm = null; render();
@@ -574,7 +739,7 @@ async function boot() {
   if (!session) { S.view = 'login'; render(); return; }
   S.user = session.user;
   try { await loadAll(); } catch (e) { toast('مشكلة في التحميل: ' + e.message); }
-  S.view = S.session ? 'session' : 'session';
+  S.view = 'session';
   render();
   setInterval(() => {
     const t = $('#timer');
