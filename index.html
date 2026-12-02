@@ -230,13 +230,15 @@ const SUPABASE_URL = 'https://yomiwucdhbnkktafijpo.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_k7Z5ugAwF0YVybO9xYjkTQ_JnlfWLf2';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "eng-board-auth" } });
 
-const SKILLS = [
-  { id: 'speaking', label: 'كلام' },
-  { id: 'listening', label: 'سمع' },
-  { id: 'grammar', label: 'قواعد' },
-  { id: 'words', label: 'كلمات' },
+const BASE_SKILLS = [
+  { key: 'speaking', name: 'Speaking', is_base: true },
+  { key: 'listening', name: 'Listening', is_base: true },
+  { key: 'grammar', name: 'Grammar', is_base: true },
+  { key: 'videos', name: 'Videos', is_base: true },
+  { key: 'questions', name: 'Questions', is_base: true },
 ];
-const SKILL_LABEL = Object.fromEntries(SKILLS.map(s => [s.id, s.label]));
+let SKILLS = BASE_SKILLS.slice();
+const skillName = (key) => (SKILLS.find(k => k.key === key)?.name) || key;
 
 const AR_DAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
 const ROUND_SESSIONS = 8;   // الراوند = ٨ سيشن
@@ -283,8 +285,8 @@ function fmtTime(sec) {
   const m = Math.floor(sec / 60), s = sec % 60;
   return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
 }
-function totalOf(p) { return SKILLS.reduce((n, s) => n + (p?.[s.id] || 0), 0); }
-function zeroTaps() { return { speaking: 0, listening: 0, grammar: 0, words: 0 }; }
+function totalOf(p) { return SKILLS.reduce((n, s) => n + (p?.[s.key] || 0), 0); }
+function zeroTaps() { const o = {}; SKILLS.forEach(k => { o[k.key] = 0; }); return o; }
 
 /* ---------- schedule + round helpers ---------- */
 function groupDays(g) {
@@ -324,7 +326,17 @@ function roundInfo(groupId) {
 }
 
 /* ---------------- data ---------------- */
+async function loadSkills() {
+  const { data } = await sb.from('eng_skills').select('*').eq('active', true).order('sort').order('created_at');
+  if (data && data.length) {
+    SKILLS = data.map(x => ({ key: x.key, name: x.name, is_base: !!x.is_base, id: x.id }));
+    if (!SKILLS.some(k => k.key === S.skill)) S.skill = SKILLS[0].key;
+    if (!SKILLS.some(k => k.key === S.rateSkill)) S.rateSkill = SKILLS[0].key;
+  }
+}
+
 async function loadAll() {
+  try { await loadSkills(); } catch (e) {}
   const [{ data: groups, error: gErr }, { data: students, error: sErr }] = await Promise.all([
     sb.from('eng_groups').select('*').order('created_at'),
     sb.from('eng_students').select('*').order('created_at'),
@@ -410,19 +422,21 @@ async function setAtt(studentId, status) {
 
 /* ---------- quick ratings (4 skills, 1-5) ---------- */
 function ratingOf(sessionId, studentId) {
-  return (S.ratingRows || []).find(r => r.session_id === sessionId && r.student_id === studentId) || null;
+  const out = {};
+  (S.ratingRows || []).forEach(r => { if (r.session_id === sessionId && r.student_id === studentId && r.value) out[r.skill] = r.value; });
+  return Object.keys(out).length ? out : null;
 }
 function studentLevel(studentId) {
   const rows = (S.ratingRows || []).filter(r => r.student_id === studentId);
-  const skills = {}, filled = {};
-  SKILLS.forEach(k => { skills[k.id] = []; });
-  rows.forEach(r => SKILLS.forEach(k => { if (r[k.id]) skills[k.id].push(r[k.id]); }));
+  const buckets = {}, filled = {};
+  SKILLS.forEach(k => { buckets[k.key] = []; });
+  rows.forEach(r => { if (buckets[r.skill] && r.value) buckets[r.skill].push(r.value); });
   const avgOf = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
-  SKILLS.forEach(k => { filled[k.id] = avgOf(skills[k.id]); });
-  const vals = SKILLS.map(k => filled[k.id]).filter(v => v > 0);
+  SKILLS.forEach(k => { filled[k.key] = avgOf(buckets[k.key]); });
+  const vals = SKILLS.map(k => filled[k.key]).filter(v => v > 0);
   const avg = vals.length ? vals.reduce((x, y) => x + y, 0) / vals.length : 0;
-  const weakest = vals.length ? SKILLS.map(k => ({ ...k, v: filled[k.id] })).filter(x => x.v > 0).sort((a, b) => a.v - b.v)[0] : null;
-  return { avg: Math.round(avg * 10) / 10, skills: filled, weakest, count: rows.filter(r => SKILLS.some(k => r[k.id])).length };
+  const weakest = vals.length ? SKILLS.map(k => ({ ...k, v: filled[k.key] })).filter(x => x.v > 0).sort((a, b) => a.v - b.v)[0] : null;
+  return { avg: Math.round(avg * 10) / 10, skills: filled, weakest, count: rows.filter(r => r.value).length };
 }
 function levelLabel(avg) {
   if (!avg) return 'لسه من غير تقييم';
@@ -435,15 +449,12 @@ function levelLabel(avg) {
 async function setRating(studentId, skill, value) {
   const sid = S.rateSession?.id || S.session?.id;
   if (!sid) return;
-  const cur = ratingOf(sid, studentId) || { session_id: sid, student_id: studentId };
-  const next = { ...cur, [skill]: value };
-  S.ratingRows = (S.ratingRows || []).filter(r => !(r.session_id === sid && r.student_id === studentId));
-  S.ratingRows.push(next);
+  S.ratingRows = (S.ratingRows || []).filter(r => !(r.session_id === sid && r.student_id === studentId && r.skill === skill));
+  S.ratingRows.push({ session_id: sid, student_id: studentId, skill, value });
   render();
   const { error } = await sb.from('eng_ratings')
-    .upsert({ session_id: sid, student_id: studentId, speaking: next.speaking || null, listening: next.listening || null,
-      grammar: next.grammar || null, words: next.words || null, updated_at: new Date().toISOString() },
-      { onConflict: 'session_id,student_id' });
+    .upsert({ session_id: sid, student_id: studentId, skill, value, updated_at: new Date().toISOString() },
+      { onConflict: 'session_id,student_id,skill' });
   if (error) toast('مش عارف أحفظ التقييم: ' + error.message);
 }
 
@@ -526,7 +537,7 @@ function buildReport(session, taps) {
     .filter(r => r.total !== 0)
     .sort((a, b) => b.total - a.total);
   const total = list.reduce((n, r) => n + r.total, 0);
-  const perSkill = SKILLS.map(s => ({ ...s, sum: taps.filter(t => t.skill === s.id).reduce((n, t) => n + t.delta, 0) }));
+  const perSkill = SKILLS.map(s => ({ ...s, sum: taps.filter(t => t.skill === s.key).reduce((n, t) => n + t.delta, 0) }));
   const weakest = [...perSkill].sort((a, b) => a.sum - b.sum)[0];
   const minutes = Math.max(1, Math.round((new Date(session.ended_at) - new Date(session.started_at)) / 60000));
   return {
@@ -562,7 +573,7 @@ function header() {
 }
 
 function nav() {
-  const items = [['session', 'الحصة'], ['groups', 'الجروبات'], ['history', 'التقارير']];
+  const items = [['session', 'الحصة'], ['groups', 'الجروبات'], ['history', 'التقارير'], ['settings', 'المهارات']];
   return `<nav class="bottom"><div class="nav-in">
     ${items.map(([v, l]) => `<button data-nav="${v}" aria-current="${S.view === v || (v === 'session' && S.view === 'report')}">${l}</button>`).join('')}
   </div></nav>`;
@@ -571,6 +582,7 @@ function nav() {
 function body() {
   if (S.view === 'rate') return viewRate();
   if (S.view === 'student') return viewStudent();
+  if (S.view === 'settings') return viewSettings();
   if (S.view === 'groups') return viewGroups();
   if (S.view === 'history') return viewHistory();
   if (S.view === 'report') return viewReport();
@@ -674,7 +686,7 @@ function viewSession() {
     }).join('')}</div>
   </div>
   <div class="skills">${SKILLS.map(s =>
-    `<button class="skill" data-skill="${s.id}" aria-pressed="${S.skill === s.id}">${s.label}</button>`).join('')}
+    `<button class="skill" data-skill="${s.key}" aria-pressed="${S.skill === s.key}">${esc(s.name)}</button>`).join('')}
   </div>
   <div class="card" style="padding:11px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px">
     <span class="muted"><span class="dot ${S.online ? 'ok' : ''}"></span>${S.online ? 'بيتحفظ أول بأول' : 'بيحاول تاني…'}</span>
@@ -701,16 +713,16 @@ function viewRate() {
   if (!ses) return `<div class="card"><h2>تقييم سريع</h2><p class="sub">الحصة خلصت. افتح التقارير تشوفها.</p>
     <button class="btn primary block" data-nav="history">التقارير</button></div>`;
   const students = groupStudents(ses?.group_id || S.groupId);
-  const sk = SKILLS.find(k => k.id === S.rateSkill) || SKILLS[0];
-  const doneCount = students.filter(st => { const r = ratingOf(ses.id, st.id); return r && r[sk.id]; }).length;
+  const sk = SKILLS.find(k => k.key === S.rateSkill) || SKILLS[0];
+  const doneCount = students.filter(st => { const r = ratingOf(ses.id, st.id); return r && r[sk.key]; }).length;
   return `<div class="card">
     <h2>تقييم سريع</h2>
-    <p class="sub">درجة من 1 لـ 5 لكل طالب. ${doneCount} من ${students.length} اتقيّموا في ${sk.label}.</p>
-    <div class="skills">${SKILLS.map(k => `<button class="skill" data-rskill="${k.id}" aria-pressed="${S.rateSkill === k.id}">${k.label}</button>`).join('')}</div>
+    <p class="sub">درجة من 1 لـ 5 لكل طالب. ${doneCount} من ${students.length} اتقيّموا في ${esc(sk.name)}.</p>
+    <div class="skills">${SKILLS.map(k => `<button class="skill" data-rskill="${k.key}" aria-pressed="${S.rateSkill === k.key}">${esc(k.name)}</button>`).join('')}</div>
   </div>
   ${students.map(st => {
     const r = ratingOf(ses.id, st.id);
-    const v = r ? (r[sk.id] || 0) : 0;
+    const v = r ? (r[sk.key] || 0) : 0;
     const lvl = studentLevel(st.id);
     return `<div class="card" style="padding:12px 13px">
       <div class="row" style="justify-content:space-between;align-items:center">
@@ -741,7 +753,7 @@ function buildStudentReport(studentId) {
   const lvl = studentLevel(studentId);
   const att = studentAtt(studentId);
   const rd = studentRound(studentId);
-  const skillRank = SKILLS.map(k => ({ ...k, v: lvl.skills[k.id] || 0 })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+  const skillRank = SKILLS.map(k => ({ ...k, v: lvl.skills[k.key] || 0 })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
   const best = skillRank[0] || null;
   const weak = lvl.weakest;
   const lastDate = rd.last ? new Date(rd.last.started_at).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', numberingSystem: 'latn' }) : '';
@@ -752,8 +764,8 @@ function buildStudentReport(studentId) {
     lvl.avg ? `المستوى: ${levelLabel(lvl.avg)} (${lvl.avg} من 5)` : 'المستوى: لسه من غير تقييم',
     `الحضور: ${att.present} من ${att.total || rd.sessions} حصة${att.absent ? ' (غياب ' + att.absent + ')' : ''}`,
     `النقاط في الراوند: ${rd.points}`,
-    best ? `أقوى مهارة: ${best.label}` : '',
-    weak ? `محتاج يشتغل على: ${weak.label}` : '',
+    best ? `أقوى مهارة: ${best.name}` : '',
+    weak ? `محتاج يشتغل على: ${weak.name}` : '',
     rd.last ? `آخر حصة: ${lastDate} — ${rd.lastPoints} نقطة` : '',
   ].filter(x => x !== '');
   return { st, g, ri, lvl, att, rd, best, weak, lines, text: lines.join('\n') };
@@ -762,8 +774,8 @@ function viewStudent() {
   const r = buildStudentReport(S.studentId);
   if (!r.st) return `<div class="card"><p class="sub">الطالب مش موجود.</p><button class="btn block" data-nav="session">رجوع</button></div>`;
   const bar = (k) => {
-    const v = r.lvl.skills[k.id] || 0;
-    return `<div class="sk-row"><span>${k.label}</span><div class="sk-bar"><i style="width:${(v / 5) * 100}%"></i></div><b>${v ? v.toFixed(1) : '—'}</b></div>`;
+    const v = r.lvl.skills[k.key] || 0;
+    return `<div class="sk-row"><span>${esc(k.name)}</span><div class="sk-bar"><i style="width:${(v / 5) * 100}%"></i></div><b>${v ? v.toFixed(1) : '—'}</b></div>`;
   };
   return `<div class="card">
     <div class="row" style="justify-content:space-between;align-items:center">
@@ -778,10 +790,24 @@ function viewStudent() {
       <div class="stat"><b>${r.rd.points}</b><span>نقطة</span></div>
     </div>
     ${SKILLS.map(bar).join('')}
-    ${r.weak ? `<div class="callout">يشتغل على <b>${esc(r.weak.label)}</b> — دي أضعف مهارة عنده دلوقتي.</div>` : ''}
+    ${r.weak ? `<div class="callout">يشتغل على <b>${esc(r.weak.name)}</b> — دي أضعف مهارة عنده دلوقتي.</div>` : ''}
     <button class="btn primary block" data-act="share-report">ابعت التقرير للطالب</button>
     <button class="btn block" data-act="copy-report" style="margin-top:8px">انسخ التقرير</button>
     <button class="btn ghost block" data-nav="session" style="margin-top:8px">رجوع</button>
+  </div>`;
+}
+
+function viewSettings() {
+  return `<div class="card">
+    <h2>المهارات</h2>
+    <p class="sub">دي اللي تظهر في الحصة والتقييم السريع. الخمسة الأساسية مش بتتشال، وتقدر تضيف مهارة بأي اسم.</p>
+    ${SKILLS.map(k => `<div class="roster">
+      <div class="av">${esc((k.name || '?').trim().charAt(0))}</div>
+      <div class="nm">${esc(k.name)}</div>
+      ${k.is_base ? `<span class="muted">أساسية</span>` : `<button class="del-x" data-delskill="${k.id}">إزالة</button>`}
+    </div>`).join('')}
+    <label class="field"><span>مهارة جديدة</span><input class="input" id="sk-name" placeholder="مثلاً Games"></label>
+    <button class="btn primary block" data-act="add-skill">ضيف المهارة</button>
   </div>`;
 }
 
@@ -844,10 +870,10 @@ function viewReport() {
       <div class="stat"><b>${r.list[0]?.total ?? 0}</b><span>أعلى طالب</span></div>
       <div class="stat"><b>${r.list.length}</b><span>طلاب شاركوا</span></div>
     </div>
-    <div class="callout">المهارة الأضعف: ${esc(SKILL_LABEL[r.weakest.id])} (${r.weakest.sum} نقطة). خصّص لها وقت أكثر الحصة الجاية.</div>
+    <div class="callout">المهارة الأضعف: ${esc(r.weakest.name)} (${r.weakest.sum} نقطة). خصّص لها وقت أكثر الحصة الجاية.</div>
     <table>
-      <thead><tr><th>الطالب</th>${SKILLS.map(s => `<th>${s.label}</th>`).join('')}<th>الإجمالي</th></tr></thead>
-      <tbody>${r.list.map(x => `<tr><td>${esc(x.name)}</td>${SKILLS.map(s => `<td>${x.skills[s.id] || 0}</td>`).join('')}<td><b>${x.total}</b></td></tr>`).join('')}</tbody>
+      <thead><tr><th>الطالب</th>${SKILLS.map(s => `<th>${esc(s.name)}</th>`).join('')}<th>الإجمالي</th></tr></thead>
+      <tbody>${r.list.map(x => `<tr><td>${esc(x.name)}</td>${SKILLS.map(s => `<td>${x.skills[s.key] || 0}</td>`).join('')}<td><b>${x.total}</b></td></tr>`).join('')}</tbody>
     </table>
     <button class="btn primary block" data-nav="session" style="margin-top:12px">تم</button>
   </div>`;
@@ -895,6 +921,12 @@ function bind() {
     setAtt(b.dataset.att, attStatus(S.session.id, b.dataset.att) === 'absent' ? 'present' : 'absent');
   });
   root.querySelectorAll('[data-rskill]').forEach(b => b.onclick = () => { S.rateSkill = b.dataset.rskill; render(); });
+  root.querySelectorAll('[data-delskill]').forEach(b => b.onclick = async (e) => {
+    e.stopPropagation();
+    const { error } = await sb.from('eng_skills').update({ active: false }).eq('id', b.dataset.delskill);
+    if (error) return toast('مش عارف أشيلها: ' + error.message);
+    await loadSkills(); render(); toast('اتشالت من القايمة');
+  });
   root.querySelectorAll('[data-stu]').forEach(b => b.onclick = (e) => {
     if (e.target.closest('button')) return;
     S.studentId = b.dataset.stu; S.view = 'student'; render();
@@ -930,6 +962,14 @@ function bind() {
       try { await navigator.clipboard.writeText(r.text); toast('التقرير اتنسخ — ابعته للطالب'); }
       catch (e) { toast('مش عارف أبعته من المتصفح ده'); }
     }
+  });
+  act('add-skill', async () => {
+    const name = ($('#sk-name')?.value || '').trim();
+    if (!name) return toast('اكتب اسم المهارة');
+    const key = 'sk_' + Date.now().toString(36);
+    const { error } = await sb.from('eng_skills').insert({ key, name, is_base: false, sort: 100 });
+    if (error) return toast('مش عارف أضيف: ' + error.message);
+    await loadSkills(); render(); toast('اتضافت: ' + name);
   });
   act('finish-rate', async () => {
     S.rateSession = null; S.view = 'report'; render();
